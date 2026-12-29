@@ -1,0 +1,47 @@
+import { useEffect, useRef } from 'react'
+import { Quaternion } from 'three'
+import { cubeScene } from './scene'
+import { YELLOW_UP } from '../cube/hold'
+import { onGyro, useLink } from '../bluetooth/link'
+import { useProgress } from '../store/progress'
+
+/** Space for the shared 3D cube. Drag to look around; it swings back when you let go. */
+export function CubeView({ gyro = false }: { gyro?: boolean }) {
+  const host = useRef<HTMLDivElement>(null)
+  const wanted = useProgress((s) => s.settings.gyro)
+  const linked = useLink((s) => s.status === 'on')
+
+  useEffect(() => {
+    const scene = cubeScene()
+    const el = host.current
+    if (!scene || !el) return
+    scene.colours(YELLOW_UP)
+    scene.mount(el)
+    scene.ink(getComputedStyle(el).getPropertyValue('--arrow').trim() || '#26123a')
+    return () => scene.unmount(el)
+  }, [])
+
+  useEffect(() => {
+    const scene = cubeScene()
+    if (!scene || !gyro || !wanted || !linked) return
+    let zero: Quaternion | null = null
+    const align = () => (zero = null)
+    addEventListener('quarterturn:align', align)
+    const stop = onGyro(({ x, y, z, w }) => {
+      // GAN: x red, y blue, z white. Here: x right, y up, z front, with the cube held yellow up.
+      const q = new Quaternion(-x, -z, -y, w).normalize()
+      zero ??= q.clone().conjugate()
+      scene.orient(q.premultiply(zero))
+    })
+    return () => {
+      stop()
+      removeEventListener('quarterturn:align', align)
+      scene.orient(null)
+    }
+  }, [gyro, wanted, linked])
+
+  return <div className="cube" ref={host} />
+}
+
+/** The way the cube is held now is "yellow up, green in front" */
+export const alignGyro = () => dispatchEvent(new Event('quarterturn:align'))

@@ -1,0 +1,71 @@
+# Quarterturn
+
+Learn to solve the cube, driven by a GAN smart cube over Web Bluetooth. Made for a GAN i4 and a phone on the table next to it.
+
+- **Learn**: 17 short lessons, from "what is an R" to the last layer. Every step waits for the right turn on your cube.
+- **Algorithms**: F2L (41), OLL (57), PLL (21), the two-look sets, the beginner method and the triggers. Each case goes from reading along, to filling gaps, to memory, to a random side. After that spaced repetition brings it back.
+- **Practice**: five notation drills and four algorithm drills. What you get wrong comes up more often.
+- **Solve**: a coach that reads your cube and explains the next step, and a timer that runs by itself, with splits and replay.
+
+Everything is held yellow up, green in front. Progress stays in the browser.
+
+## Run
+
+```sh
+npm install
+npm run dev            # http://localhost:5173, Bluetooth works on localhost
+npm test               # engine, algorithms, lessons, coach, GAN protocol
+npm run build          # dist/, any static host, installable and offline
+npm run build:single   # dist-single/index.html, everything in one file
+```
+
+Web Bluetooth needs Chrome or Edge (Android, Windows, macOS, Linux, ChromeOS) and an `https:` address, `localhost` or a local file. On iOS only the Bluefy browser has it.
+
+### On an Android phone while developing
+
+```sh
+adb reverse tcp:5173 tcp:5173   # then open http://localhost:5173 on the phone
+```
+
+### Hosting
+
+`.github/workflows/pages.yml` tests, builds and publishes to GitHub Pages on every push to `main`. In the repository choose *Settings, Pages, Source: GitHub Actions* once.
+
+## The cube's address
+
+GAN cubes encrypt their packets with a key salted with their Bluetooth address, and Chrome hides that address. Either
+
+- switch on `chrome://flags/#enable-experimental-web-platform-features`, then the app reads it from the broadcast, or
+- copy it once from `chrome://bluetooth-internals/#devices`. The last four characters of the cube's name are the end of the address.
+
+## Layout
+
+| Path | What it holds |
+| --- | --- |
+| `src/cube/moves.ts` | Moves as permutations of 54 stickers, generated from geometry |
+| `src/cube/hold.ts` | What the cube reports ↔ what you see in a given hold |
+| `src/cube/tracker.ts` | Follows an algorithm through double turns, slices, any front side and mistakes |
+| `src/cube/coach.ts` | The beginner's solve, one explained step at a time |
+| `src/cube/cases.ts`, `schedule.ts`, `splits.ts` | Case recognition, spaced repetition, solve analysis |
+| `src/bluetooth/gan.ts` | GAN protocol generations 2 to 4, no Bluetooth calls, testable |
+| `src/bluetooth/link.ts` | Connecting, address, reconnecting, packet log |
+| `src/data/` | Algorithms and lessons |
+| `src/view/` | 3D scene (three.js), move strip, diagrams |
+| `src/screens/` | The screens |
+| `e2e/` | A simulated GAN i4 and a browser run through the whole app |
+
+## End-to-end run
+
+```sh
+npm run build && npm run preview -- --port 4173 &
+npx rolldown e2e/fake-cube.ts --format iife -o /tmp/fake.js
+FAKE=/tmp/fake.js SHOTS=/tmp python3 e2e/run.py    # needs playwright for Python and Chrome
+```
+
+## What has and has not been tested
+
+The driver reads a recording of a real GAN i4 (firmware 1.12) correctly: all 30 turns and all 12 states. Generations 2 and 3 are written from the published protocol and have not been run against recordings.
+
+## Credits
+
+Packet layouts: [gan-web-bluetooth](https://github.com/afedotov/gan-web-bluetooth) by Andy Fedotov and [smartcube-web-bluetooth](https://github.com/poliva/smartcube-web-bluetooth) by Pau Oliva, both MIT. The recording in `tests/fixtures/gan-i4.json` comes from the latter; `tests/fixtures/numbering.json` checks case numbers against [cubedex](https://github.com/poliva/cubedex) (MIT, Pau Oliva). Typeface: Rubik (OFL).

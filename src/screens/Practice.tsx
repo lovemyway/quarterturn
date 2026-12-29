@@ -1,0 +1,93 @@
+import { useMemo } from 'react'
+import { BY_ID, SETS } from '../data/algs'
+import { useProgress } from '../store/progress'
+import { ui, useUi } from '../store/ui'
+import { Page, plural } from '../view/ui'
+import { go } from '../route'
+import { poolCases } from './Trainer'
+
+const NOTATION = [
+  ['turn-it', 'Turn what you read', 'A letter appears, you turn it'],
+  ['name-it', 'Name what you see', 'The cube turns, you pick the letter'],
+  ['undo-it', 'Undo the turn', 'See a move, do the opposite'],
+  ['read-line', 'Read a line', 'Random lines that grow with you'],
+  ['keep-it', 'Keep it in your head', 'Look, remember, then turn'],
+] as const
+
+const ALGS = [
+  ['drill-recall', 'From memory', 'A case from a random side, no moves shown'],
+  ['drill-read', 'Read and turn', 'The moves stay visible, build the flow'],
+  ['drill-finish', 'Finish it', 'Starts in the middle, you end it'],
+  ['which-alg', 'Which algorithm?', 'See the case, pick what solves it'],
+] as const
+
+export function Practice() {
+  const cards = useProgress((s) => s.cards)
+  const reading = useProgress((s) => s.reading)
+  const pool = useUi((s) => s.pool)
+  const started = useMemo(() => Object.entries(cards).filter(([id, c]) => BY_ID.has(id) && c.reps > 0), [cards])
+  const due = started.filter(([, c]) => c.due <= Date.now())
+  const soon = started.map(([, c]) => c.due).filter((d) => d > Date.now()).sort((a, b) => a - b)[0]
+  const shaky = Object.entries(reading).filter(([, r]) => r.wrong > 0 && r.wrong / (r.right + r.wrong) > 0.15).map(([m]) => m)
+  const size = poolCases(pool).length
+
+  const toggle = (id: string) => ui.setState({ pool: pool.includes(id) ? pool.filter((x) => x !== id) : [...pool, id] })
+
+  return (
+    <Page title="Practice">
+      <section className="due" data-empty={due.length === 0 || undefined}>
+        <div>
+          <h2>{due.length > 0 ? `${plural(due.length, 'case')} to review` : 'Nothing to review'}</h2>
+          <p>
+            {due.length > 0 ? 'Do these first. They are the ones you are about to forget.'
+              : soon ? `The next one is due ${when(soon)}.` : 'Cases you learn come back here at the right moment.'}
+          </p>
+        </div>
+        {due.length > 0
+          ? <button type="button" className="primary" onClick={() => go('review')}>Start</button>
+          : <button type="button" className="primary" onClick={() => go('algorithms')}>Learn a case</button>}
+      </section>
+
+      <section className="drills">
+        <h2>Notation</h2>
+        <p>{shaky.length > 0 ? `You mix up ${shaky.slice(0, 4).join(', ').replaceAll("'", '’')} most. They will come up more often.` : 'Starts with R and U. More letters join as you get them right.'}</p>
+        <ul>{NOTATION.map(([id, name, about]) => <li key={id}><button type="button" onClick={() => go(id)}><b>{name}</b>{about}</button></li>)}</ul>
+      </section>
+
+      <section className="drills">
+        <h2>Algorithms</h2>
+        <div className="chips" role="group" aria-label="Which cases">
+          <button type="button" aria-pressed={pool.length === 0} onClick={() => ui.setState({ pool: [] })}>What I have started</button>
+          {SETS.map((s) => <button key={s.id} type="button" aria-pressed={pool.includes(s.id)} onClick={() => toggle(s.id)}>{s.name}</button>)}
+        </div>
+        <p>{pool.length === 0 && started.length === 0 ? 'You have not started any case yet, so this uses the triggers.' : `${plural(size, 'case')} in the mix. Shaky ones come up more often.`}</p>
+        <ul>{ALGS.map(([id, name, about]) => <li key={id}><button type="button" onClick={() => go(id)}><b>{name}</b>{about}</button></li>)}</ul>
+      </section>
+    </Page>
+  )
+}
+
+function when(time: number) {
+  const days = Math.round((new Date(time).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86_400_000)
+  if (days <= 0) return 'later today'
+  return days === 1 ? 'tomorrow' : `in ${days} days`
+}
+
+export function SolveHub() {
+  const solves = useProgress((s) => s.solves)
+  return (
+    <Page title="Solve">
+      <section className="solve-hub">
+        <button type="button" className="big first" onClick={() => go('guided')}>
+          <b>Guided solve</b>
+          The coach reads your cube, names the step you are on and shows the moves. Use it until you no longer need it.
+        </button>
+        <button type="button" className="big" onClick={() => go('timer')}>
+          <b>Timed solve</b>
+          Follow a scramble, then solve. The clock runs by itself and shows where the time went.
+        </button>
+      </section>
+      {solves.length > 0 && <p className="fine">{plural(solves.length, 'solve')} so far. <button type="button" className="link" onClick={() => go('progress')}>See your times</button></p>}
+    </Page>
+  )
+}
