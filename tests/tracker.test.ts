@@ -122,6 +122,17 @@ describe('tracker', () => {
     }
   })
 
+  it('does not assume a rotation before anything was turned', () => {
+    // given
+    const race = new Paths(["U' R U R' U'", "y R U R' U'"].map(parse), spins(YELLOW_UP))
+    // when
+    const before = [...race.best.shown]
+    race.feed(toCore(YELLOW_UP, "U'"))
+    // then
+    expect(before).toEqual([])
+    expect(race.best.shown).toEqual(["U'"])
+  })
+
   it('follows whichever of several paths is taken', () => {
     // given
     const paths = ["U' R U R' U'", "y R U R' U'"].map(parse)

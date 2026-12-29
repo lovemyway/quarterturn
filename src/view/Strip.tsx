@@ -28,12 +28,16 @@ export function Strip({ parts, at, visible = () => true, undo = [], words = fals
     box.current?.querySelector('[data-now]')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   }, [at])
 
+  // Four at a time is as much as anyone reads at a glance, and it lets long lines wrap
+  const groups = parts.flatMap((part, p) =>
+    part.length <= 6 ? [{ part, p }] : Array.from({ length: Math.ceil(part.length / 4) }, (_, k) => ({ part: part.slice(k * 4, k * 4 + 4), p })),
+  )
   let index = 0
   return (
     <div className="strip-box">
       <div className="strip" ref={box} data-slipped={slipped || undefined} data-long={moves.length > 16 || undefined}>
-        {parts.map((part, p) => (
-          <span className="chunk" key={p}>
+        {groups.map(({ part, p }, g) => (
+          <span className="chunk" key={g}>
             {part.map((move) => {
               const i = index++
               const now = at >= 0 && i >= from && i <= at && at < moves.length

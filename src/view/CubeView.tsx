@@ -40,7 +40,11 @@ export function CubeView({ gyro = false }: { gyro?: boolean }) {
     }
   }, [gyro, wanted, linked])
 
-  return <div className="cube" ref={host} />
+  return (
+    <div className="cube" ref={host}>
+      {!cubeScene() && <p>This browser cannot draw the 3D cube. Turn on hardware acceleration in its settings, or use another browser.</p>}
+    </div>
+  )
 }
 
 /** The way the cube is held now is "yellow up, green in front" */

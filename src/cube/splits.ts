@@ -1,7 +1,8 @@
 /** Where the time of a solve went */
 import { ALL_HOLDS, seenFrom, type Hold } from './hold'
-import { isSolved, turn, type Cube, type Move } from './moves'
-import { topYellow, twoLayers } from './cases'
+import { isSolved, parse, turn, type Cube, type Move } from './moves'
+import { before, reached, signature, topYellow, twoLayers } from './cases'
+import { BY_ID, SETS } from '../data/algs'
 
 export interface TimedTurn {
   move: Move
@@ -23,18 +24,50 @@ const cross = (c: Cube) => [28, 30, 32, 34, 25, 43, 16, 52].every((i) => c[i] ==
 /** Every colour can be the bottom */
 const BOTTOMS: Hold[] = ALL_HOLDS.filter((h, i, all) => all.findIndex((o) => o[0] === h[0]) === i)
 
-export function splits(start: Cube, turns: readonly TimedTurn[]): Split[] {
+/** When each part was done, and in which hold: every colour can be the bottom */
+function milestones(start: Cube, turns: readonly TimedTurn[]) {
   let cube = start
   const cubes = turns.map(({ move }) => (cube = turn(cube, move)))
-  if (cubes.length === 0 || !isSolved(cubes.at(-1)!)) return []
-
-  /** First turn after which it stays reachable: the part counts as done the first time it is complete */
+  if (cubes.length === 0 || !isSolved(cubes.at(-1)!)) return null
+  // A part counts as done the first time it is complete
   const marks = BOTTOMS.map((hold) => {
     const seen = cubes.map((c) => seenFrom(c, hold))
-    return [seen.findIndex(cross), seen.findIndex(twoLayers), seen.findIndex((c) => twoLayers(c) && topYellow(c))]
+    return {
+      seen, cross: seen.findIndex(cross), layers: seen.findIndex(twoLayers),
+      top: seen.findIndex((c) => twoLayers(c) && topYellow(c)),
+    }
   })
   // The bottom colour is the one whose first two layers were finished first
-  const [x, layers, top] = marks.reduce((a, b) => (b[1] < a[1] || (b[1] === a[1] && b[0] < a[0]) ? b : a))
+  return marks.reduce((a, b) => (b.layers < a.layers || (b.layers === a.layers && b.cross < a.cross) ? b : a))
+}
+
+/** The last-layer cases a solve ran into, and with that the algorithms that would have solved them */
+export function faced(start: Cube, turns: readonly TimedTurn[]): string[] {
+  const m = milestones(start, turns)
+  if (!m) return []
+  const top = m.seen[m.layers]
+  const found = topYellow(top) ? [] : [recognise('oll', top)]
+  // The second one only came up when the top was yellow before the end
+  if (m.top < m.seen.length - 1) found.push(recognise('pll', m.seen[m.top]))
+  return found.filter((id) => id !== null)
+}
+
+let book: Map<string, string> | null = null
+function recognise(kind: 'oll' | 'pll', cube: Cube): string | null {
+  if (kind === 'pll' && reached('pll', cube)) return null
+  book ??= new Map(
+    SETS.filter((s) => s.id === 'oll' || s.id === 'pll').flatMap((s) => s.cases).map((id) => {
+      const c = BY_ID.get(id)!
+      return [c.kind + signature(c.kind, before(parse(c.algs[0]))), id]
+    }),
+  )
+  return book.get(kind + signature(kind, cube)) ?? null
+}
+
+export function splits(start: Cube, turns: readonly TimedTurn[]): Split[] {
+  const m = milestones(start, turns)
+  if (!m) return []
+  const { cross: x, layers, top, seen: cubes } = m
   const last = cubes.length - 1
   const parts: [string, number][] = [['Cross', x], ['First two layers', layers]]
   if (top < last) parts.push(['Top colour', top], ['Last pieces', last])

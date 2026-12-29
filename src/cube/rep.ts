@@ -2,7 +2,7 @@
 import type { Case } from '../data/algs'
 import { before, reached } from './cases'
 import { felt, rotateHold, spins, YELLOW_UP, type Hold } from './hold'
-import { apply, chunks, parse, write, type Cube, type Move } from './moves'
+import { amount, apply, base, chunks, parse, write, type Cube, type Move } from './moves'
 import { shortcuts } from './tracker'
 
 export interface Plan {
@@ -20,6 +20,19 @@ export const turnable = (c: Case) => c.kind !== 'free'
 
 /** Lining up: turn the top, or walk around the cube */
 const SETUPS: Move[][] = [[], ['U'], ['U2'], ["U'"], ['y'], ['y2'], ["y'"]]
+
+/** An algorithm with the moves that line it up. U2 before an algorithm that starts with U' becomes U. */
+export function lineUp(setup: readonly Move[], alg: string): { path: Move[]; parts: Move[][] } {
+  const [first, ...rest] = chunks(alg)
+  const last = setup.at(-1)
+  let parts = [[...setup], first, ...rest]
+  if (last && base(last) === base(first[0])) {
+    const total = (amount(last) + amount(first[0])) % 4
+    parts = [[...setup.slice(0, -1), ...(total ? [write(base(last), total)] : [])], first.slice(1), ...rest]
+  }
+  parts = parts.filter((part) => part.length > 0)
+  return { path: parts.flat(), parts }
+}
 
 export function plan(c: Case, alg: string, angle = 0, from = 0): Plan {
   const moves = parse(alg)
@@ -44,14 +57,7 @@ export function plan(c: Case, alg: string, angle = 0, from = 0): Plan {
   const options = [alg, ...c.algs.filter((a) => a !== alg)].flatMap((a) =>
     SETUPS.map((setup) => ({ setup, path: [...setup, ...parse(a)] })).filter(({ path }) => reached(c.kind, apply(start, path))),
   )
-  // Lining up with U2 for an algorithm that starts with U' is simply U
-  const [main, detour] = shortcuts(options[0].path).reverse()
-  const paths = [main, ...(detour ? [detour] : []), ...options.slice(1).flatMap(({ path }) => shortcuts(path))]
-
-  let parts = [options[0].setup, ...chunks(alg)]
-  if (detour) {
-    const rest = chunks(alg)
-    parts = [main.slice(0, main.length - moves.length + 1), rest[0].slice(1), ...rest.slice(1)]
-  }
-  return { start, paths, parts: parts.filter((part) => part.length > 0) }
+  const { path, parts } = lineUp(options[0].setup, alg)
+  const paths = [path, ...options.flatMap((o) => shortcuts(o.path))]
+  return { start, paths: paths.filter((p, i) => paths.findIndex((q) => q.join() === p.join()) === i), parts }
 }

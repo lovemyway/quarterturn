@@ -3,6 +3,7 @@ import { useEffect, type ReactNode } from 'react'
 import { BY_ID } from './data/algs'
 import { go, useRoute } from './route'
 import { Algorithms, CasePage, SetPage } from './screens/Algorithms'
+import { CrossPlan } from './screens/CrossPlan'
 import { CubeSheet } from './screens/CubeSheet'
 import { Guided } from './screens/Guided'
 import { Learn } from './screens/Learn'
@@ -31,6 +32,7 @@ const PLAIN: Record<string, () => ReactNode> = {
   review: () => <Review />,
   guided: () => <Guided />,
   timer: () => <Timer />,
+  'cross-plan': () => <CrossPlan />,
   'turn-it': () => <TurnIt mode="do" />,
   'undo-it': () => <TurnIt mode="undo" />,
   'name-it': () => <NameIt />,

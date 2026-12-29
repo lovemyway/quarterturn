@@ -1,23 +1,27 @@
 /** What a case looks like and when it counts as solved. Everything is in yellow-up view. */
-import { apply, FACES, invert, isSolved, parse, PERMS, solved, STICKERS, turn, type Cube, type Move } from './moves'
+import { apply, FACES, invert, isSolved, PERMS, solved, STICKERS, turn, type Cube, type Move } from './moves'
 import type { Kind } from '../data/algs'
 
 const SPINS: Move[][] = [[], ['y'], ['y2'], ["y'"]]
 
+const TILTS = ['', 'x', 'x2', "x'", 'z', "z'"].flatMap((a) =>
+  ['', 'y', 'y2', "y'"].map((b) => apply(solved(), [a, b].filter(Boolean))),
+)
+
+/** For a tilted cube: what each sticker is called once names follow the centres. Null when it is upright. */
+export function names(cube: Cube): Uint8Array | null {
+  const centred = (map: Cube) => FACES.every((_, f) => map[f * 9 + 4] === cube[f * 9 + 4])
+  const map = TILTS.find(centred)
+  if (!map || map === TILTS[0]) return null
+  const back = new Uint8Array(54)
+  map.forEach((id, i) => (back[id] = i))
+  return back
+}
+
 /** Name stickers after the centres where they are now, so a tilted cube reads as an upright one */
 export function settle(cube: Cube): Cube {
-  if (FACES.every((_, f) => cube[f * 9 + 4] === f * 9 + 4)) return cube
-  for (const a of ['', 'x', 'x2', "x'", 'z', "z'"]) {
-    for (const b of ['', 'y', 'y2', "y'"]) {
-      const path = [a, b].filter(Boolean)
-      const map = apply(solved(), path)
-      if (!FACES.every((_, f) => map[f * 9 + 4] === cube[f * 9 + 4])) continue
-      const back = new Uint8Array(54)
-      map.forEach((id, i) => (back[id] = i))
-      return cube.map((id) => back[id])
-    }
-  }
-  return cube
+  const back = names(cube)
+  return back ? cube.map((id) => back[id]) : cube
 }
 
 /** The state that `alg` solves */
@@ -109,5 +113,3 @@ export function arrows(cube: Cube): Arrow[] {
     return [{ from, to, both: back }]
   })
 }
-
-export const algMoves = (text: string) => parse(text)

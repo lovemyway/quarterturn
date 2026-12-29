@@ -34,6 +34,13 @@ export interface Settings {
   pace: number
   arrows: boolean
   gyro: boolean
+  /** What the coach may use: the beginner steps, what you remember, or the sets below */
+  method: 'beginner' | 'known' | 'sets'
+  sets: string[]
+  /** Solve the cross without the daisy */
+  direct: boolean
+  /** The coach hides moves you remember until you ask */
+  blind: boolean
 }
 
 interface Data {
@@ -43,6 +50,8 @@ interface Data {
   days: Record<string, Day>
   solves: Solve[]
   memory: number
+  /** Turns the crosses in the cross drill need */
+  cross: number
   settings: Settings
 }
 
@@ -54,6 +63,7 @@ interface Actions {
   finishLesson(id: string): void
   read(move: string, right: boolean, ms: number): void
   remember(length: number): void
+  level(cross: number): void
   addSolve(solve: Solve): void
   removeSolve(id: string): void
   set(settings: Partial<Settings>): void
@@ -62,8 +72,11 @@ interface Actions {
 }
 
 const EMPTY: Data = {
-  cards: {}, lessons: {}, reading: {}, days: {}, solves: [], memory: 3,
-  settings: { sound: true, pace: 420, arrows: true, gyro: true },
+  cards: {}, lessons: {}, reading: {}, days: {}, solves: [], memory: 3, cross: 2,
+  settings: {
+    sound: true, pace: 420, arrows: true, gyro: true,
+    method: 'beginner', sets: ['f2l', 'oll2', 'pll2'], direct: false, blind: true,
+  },
 }
 
 export const today = (date = new Date()) =>
@@ -101,8 +114,8 @@ const safe: StateStorage = {
 let pendingTurns = 0
 let timer: ReturnType<typeof setTimeout> | undefined
 
-const data = ({ cards, lessons, reading, days, solves, memory: length, settings }: Data): Data => ({
-  cards, lessons, reading, days, solves, memory: length, settings,
+const data = ({ cards, lessons, reading, days, solves, memory: length, cross, settings }: Data): Data => ({
+  cards, lessons, reading, days, solves, memory: length, cross, settings,
 })
 
 export const progress = createStore<Data & Actions>()(
@@ -135,6 +148,7 @@ export const progress = createStore<Data & Actions>()(
           })
         },
         remember: (length) => set({ memory: length }),
+        level: (cross) => set({ cross, ...day({ reps: 1 }) }),
         addSolve: (solve) => set({ solves: [...get().solves, solve].slice(-500) }),
         removeSolve: (id) => set({ solves: get().solves.filter((s) => s.id !== id) }),
         set: (settings) => set({ settings: { ...get().settings, ...settings } }),

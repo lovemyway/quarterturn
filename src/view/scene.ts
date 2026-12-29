@@ -389,12 +389,15 @@ export class CubeScene {
 
 const IDENTITY = new Quaternion()
 
-let shared: CubeScene | null = null
+let shared: CubeScene | null | undefined
+/** Null when this browser cannot draw 3D. The app stays usable with text and diagrams. */
 export function cubeScene(): CubeScene | null {
-  try {
-    shared ??= new CubeScene()
-  } catch {
-    // No WebGL: the app stays usable with diagrams and text
+  if (shared === undefined) {
+    try {
+      shared = new CubeScene()
+    } catch {
+      shared = null
+    }
   }
   return shared
 }

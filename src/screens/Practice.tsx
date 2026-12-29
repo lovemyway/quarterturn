@@ -4,6 +4,7 @@ import { useProgress } from '../store/progress'
 import { ui, useUi } from '../store/ui'
 import { Page, plural } from '../view/ui'
 import { go } from '../route'
+import { Method } from './Method'
 import { poolCases } from './Trainer'
 
 const NOTATION = [
@@ -74,19 +75,25 @@ function when(time: number) {
 }
 
 export function SolveHub() {
+  const cross = useProgress((s) => s.cross)
   const solves = useProgress((s) => s.solves)
   return (
     <Page title="Solve">
       <section className="solve-hub">
         <button type="button" className="big first" onClick={() => go('guided')}>
           <b>Guided solve</b>
-          The coach reads your cube, names the step you are on and shows the moves. Use it until you no longer need it.
+          The coach reads your cube, names the step you are on and shows the moves, with the algorithms you want to use.
         </button>
         <button type="button" className="big" onClick={() => go('timer')}>
           <b>Timed solve</b>
           Follow a scramble, then solve. The clock runs by itself and shows where the time went.
         </button>
+        <button type="button" className="big" onClick={() => go('cross-plan')}>
+          <b>Plan the cross</b>
+          Find the white cross in as few turns as you can and compare with the shortest way. It starts {plural(cross, 'turn')} away and gets harder as you improve.
+        </button>
       </section>
+      <section><Method /></section>
       {solves.length > 0 && <p className="fine">{plural(solves.length, 'solve')} so far. <button type="button" className="link" onClick={() => go('progress')}>See your times</button></p>}
     </Page>
   )

@@ -289,6 +289,7 @@ export const UNITS: Unit[] = [
           read('Look for headlights', 'Two corners of the same colour on one side. If you see them, hold them on the left and do the T. If no side has them, do the Y.', { start: at("R U R' U' R' F R2 U' R' U' R U R' F'") }),
           act('T swaps two corners', "R U R' U' R' F R2 U' R' U' R U R' F'", 'The right trigger, then a start that looks like the sledgehammer.', { start: at("R U R' U' R' F R2 U' R' U' R U R' F'") }, 2),
           act('Ua sends three edges round', "M2 U M U2 M' U M2", 'Hold the finished side at the back. Here the front edge belongs on the right.', { start: at("M2 U M U2 M' U M2") }, 2),
+          read('Use them in your own solves', 'In Guided solve, change the method to What I know. The coach then uses every algorithm you have learned, and beginner steps for the rest.'),
           read('After that: every case in one look', '21 algorithms for the last step, 57 for the yellow top. There is no hurry: a few a week is a good pace.'),
         ],
         adds: ['pll-t', 'pll-ua'],

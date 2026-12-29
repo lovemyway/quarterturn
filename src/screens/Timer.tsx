@@ -2,11 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { apply, fromFacelets, isSolved, solved, toFacelets, type Cube, type Move } from '../cube/moves'
 import { seenFrom, toView, YELLOW_UP } from '../cube/hold'
 import { scramble } from '../cube/scramble'
-import { average, clockText, splits, type Split, type TimedTurn } from '../cube/splits'
+import { average, clockText, faced, splits, type Split, type TimedTurn } from '../cube/splits'
+import { level, LEVELS } from '../cube/schedule'
+import { BY_ID } from '../data/algs'
 import { live, type LiveTurn } from '../store/live'
 import { progress, useProgress, type Solve } from '../store/progress'
 import { alignGyro } from '../view/CubeView'
 import { useLink } from '../bluetooth/link'
+import { CaseArt } from '../view/CaseArt'
 import { cubeScene } from '../view/scene'
 import { usePerform } from '../view/perform'
 import { Pad } from '../view/Pad'
@@ -153,6 +156,7 @@ function Done({ solve, onAgain }: { solve: Solve; onAgain: () => void }) {
     <div className="step">
       <Verdict solve={solve} />
       {solve.splits && solve.splits.length > 0 && <Splits list={solve.splits} />}
+      <CameUp solve={solve} />
       <div className="foot">
         <button type="button" className="primary" onClick={onAgain}>Next solve</button>
         {solve.turns && <button type="button" className="second" onClick={() => go(`replay-${solve.id}`)}>Watch it again</button>}
@@ -210,6 +214,35 @@ export function Splits({ list }: { list: Split[] }) {
               : `“${slowest.name}” took longest. Drill its algorithms from memory.`}
         </p>
       )}
+    </div>
+  )
+}
+
+/** The last-layer cases of this solve, each with the one algorithm that does it */
+function CameUp({ solve }: { solve: Solve }) {
+  const cards = useProgress((s) => s.cards)
+  const cases = useMemo(() => {
+    const start = solve.start && fromFacelets(solve.start)
+    return start && solve.turns ? faced(start, readTurns(solve.turns)).map((id) => BY_ID.get(id)!) : []
+  }, [solve])
+  if (cases.length === 0) return null
+  return (
+    <div className="came-up">
+      <h3>{cases.length === 1 ? 'This case came up' : 'These cases came up'}</h3>
+      <ul>
+        {cases.map((c) => (
+          <li key={c.id}>
+            <button type="button" onClick={() => go(`case-${c.id}`)}>
+              <CaseArt item={c} alg={cards[c.id]?.alg ?? 0} />
+              <span>
+                <b>{c.name}</b>
+                {c.kind === 'oll' ? 'One algorithm makes this top yellow.' : 'One algorithm finishes the cube from here.'}
+                <small>{level(cards[c.id]) === 0 ? 'Learn it' : LEVELS[level(cards[c.id])]}</small>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
@@ -348,6 +381,7 @@ export function Replay({ id }: { id: string }) {
           <button type="button" className="second" aria-pressed={slow} onClick={() => setSlow(!slow)}>{slow ? 'Full speed' : 'Slow motion'}</button>
         </div>
         {solve.splits && solve.splits.length > 0 && <Splits list={solve.splits} />}
+        <CameUp solve={solve} />
         <p className="fine">{plural(turns.length, 'turn')}, {(turns.length / Math.max(0.001, end / 1000)).toFixed(1)} per second</p>
         <div className="foot quiet">
           <button type="button" onClick={() => { progress.getState().removeSolve(solve.id); leave('progress') }}>Delete this solve</button>

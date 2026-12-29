@@ -10,6 +10,7 @@ import { cubeScene } from '../view/scene'
 import { CaseArt } from '../view/CaseArt'
 import { Strip } from '../view/Strip'
 import { Page, plural, Session } from '../view/ui'
+import { spotPair, spotTop } from '../data/spot'
 import { pretty } from '../data/words'
 import { go, leave } from '../route'
 
@@ -105,6 +106,8 @@ export function CasePage({ id }: { id: string }) {
   const parts = useMemo(() => chunks(text), [text])
   const moves = useMemo(() => parts.flat(), [parts])
   const start = useMemo(() => before(parse(text)), [text])
+  // Hints are written for the first algorithm; the others may start from another side
+  const spot = c.hint && alg === 0 ? c.hint : c.kind === 'f2l' ? spotPair(start) : c.kind === 'oll' ? spotTop(start) : ''
   const [at, setAt] = useState(0)
   const [playing, setPlaying] = useState(false)
   const run = useRef(0)
@@ -157,7 +160,7 @@ export function CasePage({ id }: { id: string }) {
   return (
     <Session title={c.name} back="algorithms">
       <div className="step">
-        {c.hint && alg === 0 && <p>{c.hint}</p>}
+        {spot && <p>{spot}</p>}
         <Strip parts={parts} at={at} words onPick={jump} />
         <div className="player">
           <button type="button" className="icon" aria-label="One move back" disabled={at === 0} onClick={() => jump(at - 1)}><StepBack /></button>

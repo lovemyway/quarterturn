@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { apply, parse, solved } from '../src/cube/moves'
-import { fresh, level, review } from '../src/cube/schedule'
-import { average, clockText, splits } from '../src/cube/splits'
+import { fresh, isLearned, level, review } from '../src/cube/schedule'
+import { average, clockText, faced, splits } from '../src/cube/splits'
 import { sequence } from '../src/cube/scramble'
 
 const DAY = 86_400_000
@@ -24,6 +24,16 @@ describe('schedule', () => {
     expect(gaps).toEqual([1, 3, 7, 16])
     expect([level(card), level(failed), failed.due - now]).toEqual([3, 1, 60_000])
     expect(failed.times.length).toBe(4)
+  })
+
+  it('keeps a case learned after a slip, also for progress saved by the first version', () => {
+    // given
+    const reading = review(fresh(), { ms: 2000, slips: 0, reading: true, peeked: false }, 0)
+    const { learned: _, ...saved } = review(fresh(), { ms: 2000, slips: 0, ...blind }, 0)
+    // when
+    const slipped = review(saved, { ms: 3000, slips: 2, ...blind }, DAY)
+    // then
+    expect([isLearned(reading), isLearned(saved), isLearned(slipped), level(slipped)]).toEqual([false, true, true, 1])
   })
 
   it('does not count extra practice as progress', () => {
@@ -58,6 +68,21 @@ describe('splits', () => {
     expect(parts.reduce((sum, p) => sum + p.look + p.turn, 0)).toBe(turns.at(-1)!.at)
     expect(parts.reduce((sum, p) => sum + p.turns, 0)).toBe(solution.length)
     expect(parts[1].look).toBe(600)
+  })
+
+  it('names the last-layer cases that came up', () => {
+    // given
+    const undo = (alg: string) => parse(alg).reverse().map((m) => (m.endsWith('2') ? m : m.endsWith("'") ? m[0] : `${m}'`))
+    const timed = (alg: string) => parse(alg).map((move, i) => ({ move, at: i * 100 }))
+    const sune = "R U R' U R U2 R'"
+    const t = "R U R' U' R' F R2 U' R' U' R U R' F'"
+    const both = `R U R' ${sune} U ${t}`
+    // when
+    const cases = faced(apply(solved(), undo(both)), timed(both))
+    const skipped = faced(apply(solved(), undo(`R U R' ${sune}`)), timed(`R U R' ${sune}`))
+    // then
+    expect(cases).toEqual(['oll-27', 'pll-t'])
+    expect(skipped).toEqual(['oll-27'])
   })
 
   it('counts averages the competition way', () => {

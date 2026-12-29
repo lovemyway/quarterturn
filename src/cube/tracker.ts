@@ -248,12 +248,15 @@ export class Paths {
     this.trackers = paths.map((p) => new Tracker(p, holds))
   }
 
+  /**
+   * The path being followed: a finished one, else the first that still fits. Being further
+   * along is no reason to switch, since paths that begin with a rotation are ahead before
+   * anything has been turned. When none fits, the one that went wrong last.
+   */
   get best(): Tracker {
-    return this.trackers.reduce((a, b) => {
-      if (a.slipped !== b.slipped) return a.slipped ? b : a
-      const left = (t: Tracker) => t.moves.length - t.at
-      return left(b) < left(a) && b.at > a.at ? b : a
-    })
+    const going = this.trackers.filter((t) => !t.slipped)
+    if (going.length > 0) return going.find((t) => t.done) ?? going[0]
+    return this.trackers.reduce((a, b) => (b.undo.length < a.undo.length ? b : a))
   }
 
   feed(core: Move): Outcome {

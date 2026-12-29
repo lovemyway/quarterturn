@@ -1,12 +1,18 @@
 /**
- * Solves the cube the way a beginner is taught, one explainable step at a time.
- * The cube is held yellow up. Given any state, `next` says what to do now and why.
+ * Solves the cube one explainable step at a time. The cube is held yellow up. Given any
+ * state, `next` says what to do now and why: with the algorithms in the toolbox where they
+ * fit, and otherwise the way a beginner is taught.
  */
 import { apply, base, FACES, parse, pieceOf, solved, turn, write, type Cube, type Face, type Move } from './moves'
-import { seenFrom, stickerIds, YELLOW_UP, type Hold } from './hold'
+import { rotateHold, seenFrom, stickerIds, YELLOW_UP, type Hold } from './hold'
 import { settle } from './cases'
+import { crossSolution } from './cross'
+import { lineUp } from './rep'
+import { allPairs, BEGINNER, has, lastLayer, lift, pair, type Play, type Toolbox } from './toolbox'
+import { spotPair, spotTop } from '../data/spot'
 
-export type Stage = 'daisy' | 'cross' | 'corners' | 'middle' | 'top-cross' | 'top-edges' | 'place' | 'twist' | 'align' | 'done'
+type Progress = 'daisy' | 'cross' | 'corners' | 'middle' | 'top-cross' | 'top-edges' | 'place' | 'twist' | 'align' | 'done'
+export type Stage = Progress | 'pairs' | 'oll' | 'pll'
 
 export interface Step {
   stage: Stage
@@ -16,20 +22,42 @@ export interface Step {
   parts: Move[][]
   /** Case that teaches the algorithm used */
   teaches?: string
+  /** What stands before the algorithm: where the case can be seen */
+  setup?: Move[]
+  /** Other ways to do the same, such as walking around the cube instead of turning the top */
+  also?: Move[][]
   /** Stickers (cube's own ids) of the piece this step is about */
   piece: number[]
 }
 
-export const STAGES: { id: Stage; name: string; goal: string }[] = [
-  { id: 'daisy', name: 'Daisy', goal: 'Four white edges around the yellow centre' },
-  { id: 'cross', name: 'White cross', goal: 'Each white edge down, next to its own centre' },
-  { id: 'corners', name: 'White corners', goal: 'First layer finished' },
-  { id: 'middle', name: 'Middle layer', goal: 'Four edges without yellow, in their slots' },
-  { id: 'top-cross', name: 'Yellow cross', goal: 'All four top edges yellow' },
-  { id: 'top-edges', name: 'Yellow edges', goal: 'Top edges match the centres' },
-  { id: 'place', name: 'Place corners', goal: 'Every corner in its own place, twisted or not' },
-  { id: 'twist', name: 'Twist corners', goal: 'Solved' },
+export interface Chapter {
+  name: string
+  stages: Stage[]
+}
+
+const LAYERS: Chapter[] = [
+  { name: 'White corners', stages: ['corners'] },
+  { name: 'Middle layer', stages: ['middle'] },
+  { name: 'Yellow cross', stages: ['top-cross'] },
+  { name: 'Yellow edges', stages: ['top-edges'] },
+  { name: 'Place corners', stages: ['place'] },
+  { name: 'Twist corners', stages: ['twist', 'align'] },
 ]
+
+/** The parts of a solve, for showing how far it is */
+export function outline(box: Toolbox): Chapter[] {
+  if (box.tools.length === 0) {
+    return box.direct
+      ? [{ name: 'White cross', stages: ['daisy', 'cross'] }, ...LAYERS]
+      : [{ name: 'Daisy', stages: ['daisy'] }, { name: 'White cross', stages: ['cross'] }, ...LAYERS]
+  }
+  return [
+    { name: 'Cross', stages: ['daisy', 'cross'] },
+    { name: 'First two layers', stages: ['corners', 'middle', 'pairs'] },
+    { name: 'Yellow top', stages: ['top-cross', 'oll'] },
+    { name: 'Finish', stages: ['top-edges', 'place', 'twist', 'pll', 'align', 'done'] },
+  ]
+}
 
 export const COLOURS: Record<Face, string> = { U: 'white', R: 'red', F: 'green', D: 'yellow', L: 'orange', B: 'blue' }
 
@@ -54,7 +82,7 @@ const placed = (cube: Cube, i: number) => {
   return here.includes(cube[i])
 }
 
-export function stageOf(core: Cube, hold: Hold = YELLOW_UP): Stage {
+export function stageOf(core: Cube, hold: Hold = YELLOW_UP): Progress {
   const c = settle(seenFrom(core, hold))
   if (!all(c, CROSS)) return CROSS.every((id) => PETALS.some((p) => c[p] === id) || c[id] === id) ? 'cross' : 'daisy'
   if (!all(c, CORNERS)) return 'corners'
@@ -125,13 +153,46 @@ function setUp(c: Cube, ready: (c: Cube) => boolean, turnTop = false): Move[] | 
   return cheapest(options)?.moves ?? null
 }
 
-export function next(core: Cube, hold: Hold = YELLOW_UP): Step {
+export function next(core: Cube, hold: Hold = YELLOW_UP, box: Toolbox = BEGINNER): Step {
   const c = settle(seenFrom(core, hold))
   const stage = stageOf(core, hold)
   /** View stickers in the cube's own ids */
   const ids = (viewIds: number[]) => viewIds.map((v) => stickerIds(hold)[v])
   const colours = (piece: number[]) => piece.map((id) => COLOURS[FACES[Math.floor(id / 9)]])
   const named = (piece: number[]) => colours(piece).filter((n) => n !== 'white' && n !== 'yellow').join(' and ')
+
+  if (box.direct && (stage === 'daisy' || stage === 'cross')) {
+    const moves = crossSolution(c)
+    return {
+      stage: 'cross', parts: [moves], piece: ids(CROSS.filter((id) => c[id] !== id).flatMap(pieceOf)),
+      title: moves.length === 1 ? 'The cross needs one turn' : `The cross takes ${moves.length} turns`,
+      why: 'Straight to the bottom, no daisy. This is the shortest way. Pick one white edge and follow it with your eyes through every turn.',
+    }
+  }
+  if ((stage === 'corners' || stage === 'middle') && has(box, 'f2l')) {
+    const play = pair(c, box)
+    if (play) return pairStep(c, play, hold, ids, named)
+    const up = allPairs(box) && lift(c, box)
+    if (up) {
+      const held = act(c, up.setup)
+      const back = heldIds(up.setup)
+      const useful = (spot: number) => {
+        const here = pieceOf(held[spot])
+        return here.length === 3 ? here.some((id) => id >= 27 && id < 36) : here.every((id) => id >= 9)
+      }
+      const stuck = [29, 23].filter(useful)
+      return {
+        stage: 'pairs', parts: [up.setup, up.moves], setup: up.setup,
+        piece: ids(stuck.flatMap((spot) => pieceOf(back[held[spot]]))),
+        title: 'Free a stuck piece',
+        why: 'No pair can go in yet, because a piece you need sits in the wrong slot. Hold that slot at the front right. These three moves bring it to the top.',
+      }
+    }
+  }
+  if (stage === 'top-cross' || stage === 'top-edges' || stage === 'place' || stage === 'twist') {
+    const plays = lastLayer(c, box)
+    if (plays && plays.length > 0) return lastStep(c, plays)
+  }
 
   switch (stage) {
     case 'daisy': {
@@ -293,6 +354,56 @@ export function next(core: Cube, hold: Hold = YELLOW_UP): Step {
     }
     case 'done':
       return { stage, parts: [], piece: [], title: 'Solved', why: '' }
+  }
+}
+
+/** Names from before the cube was turned around, for each name after it */
+const heldIds = (setup: readonly Move[]) => apply(solved(), setup.filter((m) => m[0] === 'y'))
+
+function pairStep(c: Cube, { tool, setup }: Play, hold: Hold, ids: (v: number[]) => number[], named: (p: number[]) => string): Step {
+  const back = heldIds(setup)
+  const corner = ids(pieceOf(29).map((i) => back[i]))
+  const edge = ids(pieceOf(23).map((i) => back[i]))
+  const [, right, front] = setup.filter((m) => m[0] === 'y').reduce(rotateHold, hold)
+  return {
+    stage: 'pairs', parts: lineUp(setup, tool.alg).parts, piece: [...corner, ...edge], teaches: tool.case.id, setup,
+    title: `The ${named(edge)} pair`,
+    why: `Hold its slot at the front right. ${spotPair(act(c, setup), COLOURS[front], COLOURS[right])}`,
+    also: [[...setup, ...tool.moves]],
+  }
+}
+
+/** The first of the algorithms that finish the cube */
+function lastStep(c: Cube, [play, ...rest]: Play[]): Step {
+  const { tool, setup } = play
+  const { id, name, hint, algs, kind } = tool.case
+  const held = act(c, setup)
+  const taught = tool.alg === algs[0]
+  // Turning the top or walking around the cube the same way shows the same picture
+  const walk = setup.map((m) => m.replace('U', 'y'))
+  const step = {
+    parts: lineUp(setup, tool.alg).parts, setup, piece: [], teaches: id,
+    also: [[...setup, ...tool.moves], [...walk, ...tool.moves]],
+  }
+  if (kind === 'oll') {
+    const cross = ['oll-line', 'oll-hook', 'oll-dot'].includes(id)
+    return {
+      ...step, stage: 'oll',
+      title: cross ? `Yellow cross: ${name}` : `Yellow top: ${name}`,
+      why: cross ? spotTop(held).split('. ')[0].replace(/\.?$/, '. The corners do not count yet.') : (taught && hint) || spotTop(held),
+    }
+  }
+  if (rest.length > 0) {
+    return {
+      ...step, stage: 'pll', title: `Corners first: ${name}`,
+      why: id === 'pll-t'
+        ? 'Look for two corners of the same colour on one side, the headlights. Hold them on the left. The edges come next.'
+        : 'No side has two corners of the same colour. Any side can be in front. The edges come next.',
+    }
+  }
+  return {
+    ...step, stage: 'pll', title: `Finish: ${name}`,
+    why: (taught && hint) || 'One algorithm puts the last pieces in place.',
   }
 }
 

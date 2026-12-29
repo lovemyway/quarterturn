@@ -14,6 +14,8 @@ export interface Card {
   best: number | null
   /** Which of the case's algorithms is in use */
   alg: number
+  /** Was done from memory at least once. A slip later on does not take that away. */
+  learned?: boolean
 }
 
 export interface Result {
@@ -28,12 +30,16 @@ export interface Result {
 
 export const fresh = (alg = 0): Card => ({ due: 0, gap: 0, ease: 2.3, reps: 0, slips: 0, times: [], best: null, alg })
 
+export const isLearned = (card: Card | undefined) => card !== undefined && (card.learned === true || card.gap >= 1)
+
 export const median = (list: readonly number[]) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)] ?? 0
 
 export function review(card: Card, { ms, slips, reading, peeked }: Result, now = Date.now()): Card {
   const times = slips === 0 ? [...card.times, ms].slice(-20) : card.times
+  const learned = isLearned(card) || (!reading && !peeked && slips === 0)
   const base = {
     ...card,
+    ...(learned && { learned }),
     times,
     reps: card.reps + 1,
     slips: card.slips + slips,
