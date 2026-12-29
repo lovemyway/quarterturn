@@ -8,7 +8,7 @@ import { level } from '../cube/schedule'
 import { scramble } from '../cube/scramble'
 import { BY_ID } from '../data/algs'
 import { live } from '../store/live'
-import { progress, type Settings } from '../store/progress'
+import { progress } from '../store/progress'
 import { useLink } from '../bluetooth/link'
 import { usePerform } from '../view/perform'
 import { cubeScene } from '../view/scene'
@@ -17,6 +17,8 @@ import { Strip } from '../view/Strip'
 import { holdText, Session } from '../view/ui'
 import { go, leave } from '../route'
 import { currentBox, Method } from './Method'
+import { useMethodSwitch, useReplan } from './replan'
+import { Shortest } from './Shortest'
 import { sound } from '../sound'
 
 interface Now {
@@ -34,6 +36,8 @@ export function Guided() {
   useEffect(() => live.onJump(() => refresh()), [refresh])
 
   if (isSolved(now.core)) return <Finished linked={linked} started={now.n > 0} onScramble={() => refresh(YELLOW_UP)} />
+  // Read per plan: choosing another method starts a new one
+  if (progress.getState().settings.method === 'shortest') return <Shortest key={now.n} core={now.core} hold={now.hold} onAgain={refresh} />
   return <Advice key={now.n} now={now} onDone={refresh} />
 }
 
@@ -63,7 +67,8 @@ function Advice({ now, onDone }: { now: Now; onDone: (hold?: Hold) => void }) {
     return settings.blind && teaches !== undefined && level(cards[teaches.id]) >= 2
   })
   const [peeked, setPeeked] = useState(false)
-  const [choosing, setChoosing] = useState<Settings | null>(null)
+  const again = useCallback(() => onDone(now.hold), [onDone, now])
+  const [choosing, toggle] = useMethodSwitch(again)
   const secret = hidden && !peeked
 
   useEffect(() => {
@@ -90,24 +95,7 @@ function Advice({ now, onDone }: { now: Now; onDone: (hold?: Hold) => void }) {
       setTimeout(() => onDone(f.hold), step.stage === 'cross' || step.stage === 'daisy' ? 350 : 700)
     },
   )
-  const off = perform.undo.length
-  const lost = off > 3
-
-  // Far off and hands resting: whatever happened, continue from the cube as it is now
-  useEffect(() => {
-    if (!lost || choosing) return
-    const timer = setTimeout(() => onDone(now.hold), 3500)
-    return () => clearTimeout(timer)
-  }, [lost, off, perform.undo, now, onDone, choosing])
-
-  const toggle = () => {
-    const { settings } = progress.getState()
-    if (!choosing) return setChoosing(settings)
-    // Another method means another plan
-    if (choosing !== settings) onDone(now.hold)
-    else setChoosing(null)
-  }
-
+  const lost = useReplan(perform.undo.length, choosing, again)
   const written = perform.moves.join() === moves.join()
   return (
     <Session title={chapters[at].name} back="solve" over={<Chapters list={chapters} at={at} />}>
@@ -122,7 +110,7 @@ function Advice({ now, onDone }: { now: Now; onDone: (hold?: Hold) => void }) {
             </p>
             <Strip parts={written ? parts : [[...perform.moves]]} at={perform.at} undo={perform.undo} words
               visible={(i) => !secret || perform.phase === 'done' || 'xyz'.includes(perform.moves[i]?.[0])} />
-            {lost && <button type="button" className="second" onClick={() => onDone(now.hold)}>Plan again now</button>}
+            {lost && <button type="button" className="second" onClick={again}>Plan again now</button>}
             {secret && !lost && <button type="button" className="second" onClick={() => setPeeked(true)}>Show the moves</button>}
             <Pad onPress={perform.press} more={moves.some((m) => /[rMf]/.test(m))} />
           </>

@@ -188,6 +188,40 @@ with sync_playwright() as p:
             assert any('pair' in s for s in steps) and any(s.startswith(('Finish', 'Corners first')) for s in steps), steps
             assert not any('petal' in s or 'corner,' in s for s in steps), steps
         step(f"guided solve with {', '.join(sets)}: {len(steps)} steps")
+
+    # ---------------------------------------------------------------- fewest turns
+    page.goto(URL + '#solve')
+    page.get_by_text('Fewest turns', exact=True).click()
+    shot('fewest-method')
+    page.goto(URL + '#guided')
+    turn(quarters("R U2 F' L D2 B' R2 U' F D L' B2 U R' F2 U2 L B D' R"), 25)
+    read = lambda: [m.replace('’', "'") for m in page.locator('.move').all_inner_texts()]
+    expect(page.get_by_text('Solved in')).to_be_visible(timeout=20000)
+    shot('fewest-first')
+    expect(page.get_by_text('A half turn counts as one')).to_be_visible(timeout=15000)
+    shot('fewest')
+    plan = read()
+    assert len(plan) <= 21, plan
+    turn(quarters(' '.join(plan[:5])), 25)
+    page.get_by_role('button', name='Change method').click()
+    page.get_by_role('button', name='Back to the solve').click()
+    expect(page.get_by_text(f'{len(plan) - 5} turns left')).to_be_visible()
+    # Wander off: a new way has to come up from wherever the cube is then
+    other = [f for f in 'RUF' if f not in (plan[4][0], plan[5][0])][0]
+    turn(quarters(f"{other} L {other}' B U2"), 25)
+    expect(page.get_by_text('Look again now')).to_be_visible()
+    page.get_by_role('button', name='Look again now').click()
+    expect(page.get_by_text('Solved in')).to_be_visible(timeout=8000)
+    page.wait_for_timeout(300)
+    # Start before the search is over: the plan must not change any more
+    turn(quarters(read()[0]), 25)
+    second = read()
+    page.wait_for_timeout(4500)
+    assert read() == second, 'the plan changed after the first turn'
+    turn(quarters(' '.join(second[1:])), 25)
+    expect(page.get_by_role('heading', name='You solved it')).to_be_visible(timeout=3000)
+    assert page.evaluate("fake.cube.every((v, i) => v === i)")
+    step(f'fewest turns: {len(plan)}, and {len(second)} after wandering off')
     page.goto(URL + '#solve')
     page.get_by_text('Beginner', exact=True).click()
 

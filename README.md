@@ -5,7 +5,7 @@ Learn to solve the cube, driven by a GAN smart cube over Web Bluetooth. Made for
 - **Learn**: 17 short lessons, from "what is an R" to the last layer. Every step waits for the right turn on your cube.
 - **Algorithms**: F2L (41), OLL (57), PLL (21), the two-look sets, the beginner method and the triggers. Each case goes from reading along, to filling gaps, to memory, to a random side. After that spaced repetition brings it back.
 - **Practice**: five notation drills and four algorithm drills. What you get wrong comes up more often.
-- **Solve**: a coach that reads your cube and explains the next step, with beginner steps, with what you have learned, or with the sets you choose. A cross drill that compares you with the shortest way. A timer that runs by itself, with splits, replay and the last-layer cases that came up.
+- **Solve**: a coach that reads your cube and explains the next step, with beginner steps, with what you have learned, with the sets you choose, or in the fewest turns a computer finds. A cross drill that compares you with the shortest way. A timer that runs by itself, with splits, replay and the last-layer cases that came up.
 
 Everything is held yellow up, green in front. Progress stays in the browser.
 
@@ -47,6 +47,7 @@ GAN cubes encrypt their packets with a key salted with their Bluetooth address, 
 | `src/cube/tracker.ts` | Follows an algorithm through double turns, slices, any front side and mistakes |
 | `src/cube/coach.ts` | One explained step at a time, from any state |
 | `src/cube/toolbox.ts` | Pairs and last layer with a given set of algorithms |
+| `src/cube/shortest.ts`, `explore.ts` | Kociemba's two-phase search from six sides, run in a worker for four seconds |
 | `src/cube/cross.ts` | Shortest white cross, and mixes of a given difficulty |
 | `src/cube/cases.ts`, `schedule.ts`, `splits.ts` | Case recognition, spaced repetition, solve analysis |
 | `src/bluetooth/gan.ts` | GAN protocol generations 2 to 4, no Bluetooth calls, testable |
@@ -66,7 +67,7 @@ FAKE=/tmp/fake.js SHOTS=/tmp python3 e2e/run.py    # needs playwright for Python
 
 ## How many turns the coach takes
 
-Averages over random scrambles, cube rotations not counted: beginner 155, F2L with two-look OLL and PLL 73, F2L with full OLL and PLL 63. `npx vitest run tests/coach.test.ts --reporter=verbose` prints them.
+Averages over random scrambles, cube rotations not counted: beginner 155, F2L with two-look OLL and PLL 73, F2L with full OLL and PLL 63. The fewest-turns search averaged 18.6 on 60 scrambles, at most 20. `npx vitest run tests/coach.test.ts --reporter=verbose` prints the first three.
 
 ## What has and has not been tested
 

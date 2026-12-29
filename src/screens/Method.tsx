@@ -1,9 +1,10 @@
 /** Which algorithms the coach may use */
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { BY_ID, SETS, type Case } from '../data/algs'
 import { isLearned } from '../cube/schedule'
 import { toolbox, type Toolbox } from '../cube/toolbox'
 import { progress, useProgress, type Settings } from '../store/progress'
+import { prepareShortest } from '../store/shortest'
 import { plural } from '../view/ui'
 
 const CHOICES = ['f2l', 'oll2', 'oll', 'pll2', 'pll']
@@ -18,19 +19,16 @@ const learned = () => {
 /** The toolbox for the method that is chosen right now */
 export function currentBox(): Toolbox {
   const { method, sets, direct } = progress.getState().settings
-  if (method === 'beginner') return toolbox([], algOf, false)
+  if (method === 'beginner' || method === 'shortest') return toolbox([], algOf, false)
   const cases = method === 'known' ? learned() : SETS.filter((s) => sets.includes(s.id)).flatMap((s) => s.cases)
   return toolbox(cases, algOf, direct)
 }
-
-export const methodName = ({ method, sets }: Settings) =>
-  method === 'beginner' ? 'Beginner' : method === 'known' ? 'What I know'
-    : SETS.filter((s) => sets.includes(s.id)).map((s) => s.name).join(', ') || 'Chosen sets'
 
 const OPTIONS: [Settings['method'], string, string][] = [
   ['beginner', 'Beginner', 'Layer by layer with seven algorithms. About 155 turns.'],
   ['known', 'What I know', 'Algorithms you have learned, beginner steps for the rest.'],
   ['sets', 'Chosen sets', 'You pick the algorithms, known or not. About 63 turns with F2L, full OLL and full PLL.'],
+  ['shortest', 'Fewest turns', 'A computer solution to follow, usually 18 to 20 turns. Nobody solves like this by hand, so it teaches no method.'],
 ]
 
 export function Method() {
@@ -42,6 +40,10 @@ export function Method() {
   const pairs = known.filter((id) => BY_ID.get(id)!.kind === 'f2l').length
   const picked = (ids: string[]) => ids.some((id) => sets.includes(id))
   const half = picked(LOOKS.oll) !== picked(LOOKS.pll)
+
+  useEffect(() => {
+    if (method === 'shortest') prepareShortest()
+  }, [method])
 
   return (
     <fieldset className="method">
@@ -72,16 +74,18 @@ export function Method() {
           {half && <p>The last layer needs an OLL and a PLL set together. With only one of them, the coach finishes it with beginner steps.</p>}
         </>
       )}
-      {method !== 'beginner' && (
+      {(method === 'known' || method === 'sets') && (
         <label className="switch">
           <span>Solve the cross without the daisy</span>
           <input type="checkbox" id="method-direct" checked={direct} onChange={(e) => set({ direct: e.target.checked })} />
         </label>
       )}
-      <label className="switch">
-        <span>Hide moves I remember until I ask</span>
-        <input type="checkbox" id="method-blind" checked={blind} onChange={(e) => set({ blind: e.target.checked })} />
-      </label>
+      {method !== 'shortest' && (
+        <label className="switch">
+          <span>Hide moves I remember until I ask</span>
+          <input type="checkbox" id="method-blind" checked={blind} onChange={(e) => set({ blind: e.target.checked })} />
+        </label>
+      )}
     </fieldset>
   )
 }

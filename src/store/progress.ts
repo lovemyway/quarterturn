@@ -34,8 +34,8 @@ export interface Settings {
   pace: number
   arrows: boolean
   gyro: boolean
-  /** What the coach may use: the beginner steps, what you remember, or the sets below */
-  method: 'beginner' | 'known' | 'sets'
+  /** What the coach may use: the beginner steps, what you remember, the sets below, or a computer's answer */
+  method: 'beginner' | 'known' | 'sets' | 'shortest'
   sets: string[]
   /** Solve the cross without the daisy */
   direct: boolean
