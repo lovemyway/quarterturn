@@ -129,6 +129,9 @@ const typed = (name: string, wrong: string | null) =>
 
 type Gyro = Extract<CubeEvent, { type: 'gyro' }>
 const gyros = new Set<(q: Gyro) => void>()
+let tilt: Gyro | null = null
+/** How the cube was held last. Null without a cube, or with one that does not say. */
+export const tiltNow = () => tilt
 export const onGyro = (listener: (q: Gyro) => void) => {
   gyros.add(listener)
   return () => void gyros.delete(listener)
@@ -214,7 +217,9 @@ async function open(device: BluetoothDevice, mac: string): Promise<'ok' | 'silen
             if (heard) live.turn(event.move, event.clock)
             break
           case 'gyro':
-            if (heard) gyros.forEach((g) => g(event))
+            if (!heard) break
+            tilt = event
+            gyros.forEach((g) => g(event))
             break
           case 'battery':
             if (heard) set({ battery: event.level })
@@ -234,6 +239,7 @@ async function open(device: BluetoothDevice, mac: string): Promise<'ok' | 'silen
       notify.removeEventListener('characteristicvaluechanged', receive)
       device.removeEventListener('gattserverdisconnected', gone)
       session = null
+      tilt = null
       void awake?.release().catch(() => {})
       awake = null
       note('note', 'disconnected')

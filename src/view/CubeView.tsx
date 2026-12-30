@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
-import { Quaternion } from 'three'
+import type { Quaternion } from 'three'
 import { cubeScene } from './scene'
+import { toScene } from './tilt'
 import { YELLOW_UP } from '../cube/hold'
 import { onGyro, useLink } from '../bluetooth/link'
 import { useProgress } from '../store/progress'
@@ -17,7 +18,9 @@ export function CubeView({ gyro = false }: { gyro?: boolean }) {
     if (!scene || !el) return
     scene.colours(YELLOW_UP)
     scene.mount(el)
-    scene.ink(getComputedStyle(el).getPropertyValue('--arrow').trim() || '#26123a')
+    const style = getComputedStyle(el)
+    const colour = (name: string) => style.getPropertyValue(name).trim()
+    scene.dress({ arrow: colour('--arrow'), back: colour('--arrow-back'), edge: colour('--arrow-edge'), veil: colour('--veil'), mist: colour('--mist') })
     return () => scene.unmount(el)
   }, [])
 
@@ -27,9 +30,8 @@ export function CubeView({ gyro = false }: { gyro?: boolean }) {
     let zero: Quaternion | null = null
     const align = () => (zero = null)
     addEventListener('quarterturn:align', align)
-    const stop = onGyro(({ x, y, z, w }) => {
-      // GAN: x red, y blue, z white. Here: x right, y up, z front, with the cube held yellow up.
-      const q = new Quaternion(-x, -z, -y, w).normalize()
+    const stop = onGyro((tilt) => {
+      const q = toScene(tilt)
       zero ??= q.clone().conjugate()
       scene.orient(q.premultiply(zero))
     })

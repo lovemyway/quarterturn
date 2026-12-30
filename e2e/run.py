@@ -1,5 +1,5 @@
 """Drives the built app with a simulated GAN i4. Usage: python3 e2e/run.py [url]"""
-import os, re, sys
+import math, os, re, sys
 from playwright.sync_api import sync_playwright, expect
 
 URL = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:4173/'
@@ -60,6 +60,16 @@ with sync_playwright() as p:
             page.evaluate('m => fake.turn(m)', m)
             page.wait_for_timeout(pause)
 
+    slipped = lambda: page.locator('.undo, .now[data-kind=back]').count()
+    # A single move is only on the card
+    line = lambda: page.locator('.move').all_inner_texts() or page.locator('.now > b').all_inner_texts()
+    card = lambda: page.locator('.now strong').inner_text()
+
+    def settled():
+        """The step is over and the next one is on screen"""
+        page.wait_for_function("!document.querySelector('.move[data-state=past], .now[data-kind=done]')", timeout=4000)
+        page.wait_for_timeout(60)
+
     def shot(name):
         page.screenshot(path=f'{SHOTS}/e2e-{name}.png')
 
@@ -94,7 +104,7 @@ with sync_playwright() as p:
     turn(["B"] * 4)
     expect(page.get_by_role('heading', name='R turns the right side up')).to_be_visible()
     turn(quarters('F'))
-    expect(page.get_by_text('Take back')).to_be_visible()
+    expect(page.get_by_text('Take that turn back')).to_be_visible()
     shot('slip')
     turn(quarters("F'") + quarters('R'))
     expect(page.get_by_role('heading', name='R’ turns it back down')).to_be_visible(timeout=3000)
@@ -144,7 +154,7 @@ with sync_playwright() as p:
     expect(page.get_by_text('Plan again now')).to_be_visible()
     shot('lost')
     page.wait_for_timeout(4200)
-    assert not page.locator('.undo').count(), 'the coach did not plan again'
+    assert not slipped(), 'the coach did not plan again'
     shot('guided')
     def follow(name, shots=()):
         """Do whatever the coach says until the cube is solved"""
@@ -152,22 +162,76 @@ with sync_playwright() as p:
         for i in range(60):
             if page.get_by_role('heading', name='You solved it').count():
                 break
-            moves = [m.replace('’', "'") for m in page.locator('.move').all_inner_texts()]
+            moves = [m.replace('’', "'") for m in line()]
             title = text('.step h2')
-            front = ['green', 'orange', 'blue', 'red'].index(text('.quiet span').split(', ')[1].split()[0])
+            front = ['green', 'orange', 'blue', 'red'].index(text('.tally').split(', ')[1].split()[0])
             if i in shots:
                 shot(f'{name}-{i}')
             seen.append(title)
             turn(quarters(' '.join(moves), front), 25)
-            assert not page.locator('.undo').count(), f'{name} step {i} went wrong: {title}: {moves}, front {front}'
-            page.wait_for_function("!document.querySelector('.move[data-state=past]')", timeout=4000)
-            page.wait_for_timeout(60)
+            assert not slipped(), f'{name} step {i} went wrong: {title}: {moves}, front {front}'
+            settled()
         expect(page.get_by_role('heading', name='You solved it')).to_be_visible()
         assert page.evaluate("fake.cube.every((v, i) => v === i)")
         return seen
 
     steps = follow('guided', (4, 9, 14))
     step(f'guided solve finishes in {len(steps)} steps and the cube really is solved')
+
+    # ---------------------------------------------------------------- turning the whole cube
+    def hold_like(heading):
+        """Yellow up, turned to the left by `heading` degrees, as the cube reports it"""
+        # Red to the left, blue away, white down. The world of the sensor: x right, y away, z up.
+        half = math.radians(-heading) / 2
+        c, k = math.cos(half), math.sin(half)
+        # (turn around z) times (half turn around y)
+        page.evaluate('q => fake.tilt(...q)', [-k, c, 0, 0])
+
+    page.goto(URL + '#guided')
+    page.wait_for_timeout(300)
+    turn(quarters("R U2 F' L D2 B' R2 U' F D L' B2 U R' F2"), 25)
+    page.wait_for_timeout(1700)
+    heading, noticed, fronts = 0, 0, ['green', 'orange', 'blue', 'red']
+    for i in range(60):
+        hold_like(heading)
+        if page.get_by_role('heading', name='You solved it').count():
+            break
+        moves = [m.replace('’', "'") for m in line()]
+        front = fronts.index(text('.tally').split(', ')[1].split()[0])
+        done = 0
+        for k, m in enumerate(moves):
+            if m[0] != 'y':
+                continue
+            turn(quarters(' '.join(moves[done:k]), front), 25)
+            page.wait_for_timeout(80)
+            quarter = {'': 1, '2': 2, "'": 3}[m[1:]]
+            front = (front + quarter) % 4
+            expect(page.locator('.now strong')).to_have_text(f'Whole cube: {fronts[front]} side to the front')
+            if noticed == 0:
+                page.wait_for_timeout(900)
+                shot('spin')
+            way = {'': 90, '2': 180, "'": -90}[m[1:]]
+            for part in (0.3, 0.6):
+                hold_like(heading + way * part * 0.7)
+            page.wait_for_timeout(60)
+            assert card().startswith('Whole cube'), 'noticed before the cube was turned'
+            heading += way
+            hold_like(heading + 9)
+            expect(page.locator('.now strong')).not_to_have_text(re.compile('Whole cube'), timeout=600)
+            expect(page.locator('.tally')).to_have_text(f'Yellow on top, {fronts[front]} in front')
+            noticed += 1
+            if noticed == 1:
+                page.wait_for_timeout(900)
+                shot('spun')
+            done = k + 1
+        turn(quarters(' '.join(moves[done:]), front), 25)
+        assert not slipped(), moves
+        settled()
+    expect(page.get_by_role('heading', name='You solved it')).to_be_visible()
+    assert noticed > 2
+    step(f'the app notices all {noticed} turns of the whole cube, and only once they are made')
+    page.evaluate('fake.drop()')
+    expect(page.get_by_role('button', name=re.compile('73'))).to_be_visible(timeout=5000)
 
     # ---------------------------------------------------------------- guided solve with chosen algorithms
     page.goto(URL + '#solve')
@@ -195,7 +259,7 @@ with sync_playwright() as p:
     shot('fewest-method')
     page.goto(URL + '#guided')
     turn(quarters("R U2 F' L D2 B' R2 U' F D L' B2 U R' F2 U2 L B D' R"), 25)
-    read = lambda: [m.replace('’', "'") for m in page.locator('.move').all_inner_texts()]
+    read = lambda: [m.replace('’', "'") for m in line()]
     expect(page.get_by_text('Solved in')).to_be_visible(timeout=20000)
     shot('fewest-first')
     expect(page.get_by_text('A half turn counts as one')).to_be_visible(timeout=15000)
@@ -229,7 +293,7 @@ with sync_playwright() as p:
     page.goto(URL + '#cross-plan')
     for round in range(3):
         page.wait_for_timeout(300)
-        turn(quarters(' '.join(m.replace('’', "'") for m in page.locator('.move').all_inner_texts())), 25)
+        turn(quarters(' '.join(m.replace('’', "'") for m in line())), 25)
         expect(page.get_by_text('away')).to_be_visible(timeout=3000)
         if round == 0:
             shot('cross')
@@ -255,7 +319,7 @@ with sync_playwright() as p:
     page.evaluate("fake.cube = Uint8Array.from({ length: 54 }, (_, i) => i); fake.state()")
     page.goto(URL + '#timer')
     page.wait_for_timeout(400)
-    scramble = [m.replace('’', "'") for m in page.locator('.move').all_inner_texts()]
+    scramble = [m.replace('’', "'") for m in line()]
     shot('mix')
     turn(quarters(' '.join(scramble)), 25)
     expect(page.get_by_role('heading', name='Ready')).to_be_visible(timeout=3000)
@@ -299,9 +363,9 @@ with sync_playwright() as p:
         page.goto(URL + '#' + name)
         page.wait_for_timeout(300)
         for _ in range(rounds):
-            turn(quarters(' '.join(plain(m) for m in page.locator('.move').all_inner_texts())), 20)
+            turn(quarters(' '.join(plain(m) for m in line())), 20)
             page.wait_for_timeout(1150)
-        assert not page.locator('.undo').count(), name
+        assert not slipped(), name
     expect(page.get_by_text('Longest so far: 6 moves')).to_be_visible()
     step('notation drills')
 
@@ -312,7 +376,7 @@ with sync_playwright() as p:
     page.get_by_role('button', name='Read and turn').click()
     page.wait_for_timeout(300)
     for i in range(6):
-        moves = [plain(m) for m in page.locator('.move').all_inner_texts()]
+        moves = [plain(m) for m in line()]
         if any(m[0] not in 'URFDLB' for m in moves):
             page.goto(URL + '#practice')
             page.get_by_role('button', name='Read and turn').click()

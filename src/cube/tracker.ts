@@ -6,7 +6,7 @@
  * which it works out the moves that take you back.
  */
 import { base, amount, simplify, invert, isRotation, write, FACES, type Face, type Move } from './moves'
-import { felt, rotateHold, toCore, toView, type Hold } from './hold'
+import { between, felt, rotateHold, toCore, toView, type Hold } from './hold'
 
 /**
  * step: one or more written moves done · half: part of a double turn or slice
@@ -71,10 +71,6 @@ function groupAt(moves: readonly Move[], from: number, hold: Hold): Group | null
   return { from, to, axis: axis!, marks, allowed, plain, hold }
 }
 
-const ROTATIONS = ['', 'x', 'x2', "x'", 'z', "z'"].flatMap((a) => ['', 'y', 'y2', "y'"].map((b) => [a, b].filter(Boolean)))
-const between = (a: Hold, b: Hold): Move[] =>
-  ROTATIONS.find((path) => path.reduce(rotateHold, a).join('') === b.join('')) ?? []
-
 /** One guess at how the cube is held */
 class Lane {
   at = 0
@@ -85,6 +81,8 @@ class Lane {
   /** Turns of an unfinished slice, not on screen yet */
   private pending: Move[] = []
   private loose = false
+  /** Nothing has been turned since the last whole-cube turns, so they may still be ahead */
+  private fresh = true
 
   constructor(readonly moves: readonly Move[], readonly started: Hold) {
     this.hold = started
@@ -98,6 +96,7 @@ class Lane {
     this.got = [0, 0]
     this.pending = []
     this.loose = false
+    this.fresh = true
   }
 
   private show(move: Move) {
@@ -107,6 +106,7 @@ class Lane {
   }
 
   showTurn(core: Move) {
+    this.fresh = false
     this.shown.push(toView(this.hold, core))
   }
 
@@ -118,6 +118,7 @@ class Lane {
 
   take(core: Move) {
     const group = this.group!
+    this.fresh = false
     const side = group.axis.indexOf(base(core) as Face)
     this.got[side] = (this.got[side] + amount(core)) % 4
     const hit = group.marks.findLastIndex((m) => m[0] === this.got[0] && m[1] === this.got[1])
@@ -136,6 +137,25 @@ class Lane {
       for (const r of between(this.hold, group.hold)) this.show(r)
       this.enter()
     }
+  }
+
+  /** What is left of the next written move: all of it, or the second half of a U2 that has begun */
+  get next(): Move | undefined {
+    const move = this.moves[this.at]
+    const { group } = this
+    if (!move || !group?.plain) return move
+    const [before, after] = group.marks.slice(this.at - group.from)
+    const side = after[0] === before[0] ? 1 : 0
+    const left = (after[side] - this.got[side] + 4) % 4
+    return left ? write(base(move), left) : move
+  }
+
+  /** Whole-cube turns right before the next move, as long as that one has not begun */
+  get spin(): Move[] {
+    if (!this.fresh) return []
+    let from = this.at
+    while (from > 0 && isRotation(this.moves[from - 1])) from--
+    return this.moves.slice(from, this.at)
   }
 
   /** A slip in the middle of a slice: show its first half as the plain turn it was */
@@ -176,6 +196,16 @@ export class Tracker {
 
   get hold(): Hold {
     return this.lanes[0].hold
+  }
+
+  /** What to do now: the way back after a slip, else what is left of the next move */
+  get next(): Move | undefined {
+    return this.slipped ? this.undo[0] : this.lanes[0].next
+  }
+
+  /** Whole-cube turns to make before that. The last ones in `shown`. */
+  get spin(): Move[] {
+    return this.slipped || this.done ? [] : this.lanes[0].spin
   }
 
   /** The hold the algorithm was started in, best guess so far */

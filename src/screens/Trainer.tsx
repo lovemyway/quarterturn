@@ -13,6 +13,7 @@ import { ui, type Scenario } from '../store/ui'
 import { usePerform, type Finish } from '../view/perform'
 import { cubeScene } from '../view/scene'
 import { Pad } from '../view/Pad'
+import { Now } from '../view/Now'
 import { Strip } from '../view/Strip'
 import { pretty } from '../data/words'
 import { plural, Session } from '../view/ui'
@@ -75,10 +76,9 @@ function Runner({ rep: r, guess = false, onResult }: RunnerProps) {
   return (
     <div className="step rep">
       <h2>{guess && !all && !finish ? 'You know this one' : c.name}</h2>
-      <Strip
-        parts={parts} at={perform.at} undo={perform.undo} words={r.read === 'all'}
-        visible={(_, part) => all || (r.read === 'half' && part % 2 === 0) || !!finish}
-      />
+      {all ? <Now parts={parts} perform={perform} /> : (
+        <Strip parts={parts} at={perform.at} undo={perform.undo} visible={(_, part) => (r.read === 'half' && part % 2 === 0) || !!finish} />
+      )}
       <p className="outcome" role="status" data-good={finish?.slips === 0 || undefined}>{finish ? outcome(finish) : ''}</p>
       <Pad onPress={perform.press} more={task.parts.flat().some((m) => /[rMf]/.test(m))} />
       <div className="foot quiet">

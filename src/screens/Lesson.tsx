@@ -11,7 +11,7 @@ import { useLink } from '../bluetooth/link'
 import { cubeScene } from '../view/scene'
 import { usePerform } from '../view/perform'
 import { Pad } from '../view/Pad'
-import { Strip } from '../view/Strip'
+import { Now } from '../view/Now'
 import { holdText, Session } from '../view/ui'
 import { go, leave } from '../route'
 
@@ -133,7 +133,7 @@ function Do({ step, onNext }: { step: Extract<Step, { type: 'do' }>; onNext: () 
     <div className="step">
       <h2>{step.title}</h2>
       {step.text && <p>{step.text}</p>}
-      <Strip parts={parts} at={perform.at} undo={perform.undo} words />
+      <Now parts={parts} perform={perform} />
       {rounds > 1 && <Rounds of={rounds} done={round + (perform.phase === 'done' ? 1 : 0)} />}
       <Pad onPress={perform.press} more={step.moves.some((m) => /[rMf]/.test(m))} />
       <div className="foot quiet">

@@ -22,7 +22,11 @@
   --on-ink: light-dark(#ffffff, #1c0f2d);
   --good: light-dark(#0b7a45, #5fd698);
   --bad: light-dark(#b81f2b, #ff8f92);
-  --arrow: #26123a;
+  --arrow: #5b21c4;
+  --arrow-back: #b81f2b;
+  --arrow-edge: #ffffff;
+  --veil: #cbb8f1;
+  --mist: #f4eeff;
   --art-body: #17101f;
   --art-dim: light-dark(#a79dbb, #6d6282);
   --art-line: light-dark(#26123a55, #ffffff22);
@@ -34,8 +38,8 @@
 }
 :root[data-theme='light'] { color-scheme: light }
 :root[data-theme='dark'] { color-scheme: dark }
-@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --arrow: #f4eeff } }
-:root[data-theme='dark'] { --arrow: #f4eeff }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --veil: #35215a; --mist: #35215a } }
+:root[data-theme='dark'] { --veil: #35215a; --mist: #35215a }
 
 * { box-sizing: border-box; min-width: 0 }
 [hidden] { display: none !important }
@@ -101,6 +105,7 @@ nav button[aria-current] { color: var(--ink); background: var(--soft) }
 @keyframes wait { to { opacity: .25 } }
 
 .cube { position: absolute; inset: 0; touch-action: none }
+.stage:has(> .tally, > .rounds) .cube { top: 28px }
 .cube canvas { display: block; width: 100%; height: 100%; cursor: grab }
 
 .cube > p { position: absolute; inset: 0; display: grid; place-content: center; padding: 40px; margin: auto; max-width: 36ch; text-align: center; font-weight: 500 }
@@ -155,13 +160,32 @@ nav button[aria-current] { color: var(--ink); background: var(--soft) }
 .chunk { display: inline-flex; gap: 3px; padding: 3px; border-radius: 15px; background: var(--line) }
 .move { display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0 6px; border-radius: 12px; background: var(--paper); font-weight: 600; font-size: 21px; line-height: 1; transition: background .12s, color .12s }
 .move[data-state='past'] { background: transparent; color: var(--mute) }
-.move[data-state='now'] { background: var(--ink); color: var(--on-ink) }
+.move[data-state='now'] { background: var(--arrow); color: #fff }
 .move.whole { border-radius: 50% }
 .move:empty::after { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .4 }
+.strip[data-small] { gap: 6px 8px }
+.strip[data-small] .chunk { border-radius: 13px; padding: 2px; gap: 2px }
+.strip[data-small] .move { min-width: 34px; height: 34px; padding: 0 4px; font-size: 16px; border-radius: 11px }
+.strip[data-small] .move.whole { border-radius: 50% }
 .strip[data-slipped] .move[data-state='now'] { background: var(--paper); color: inherit; box-shadow: inset 0 0 0 2px var(--bad) }
 .strip[data-long] .move { min-width: 36px; height: 36px; font-size: 17px; border-radius: 10px; padding: 0 4px }
 .strip[data-long] .chunk { border-radius: 13px }
-.say { min-height: 1.5em; color: var(--mute); text-align: center }
+.say { min-height: 1.5em; font-weight: 500; text-align: center }
+
+/* The tile has the colour of the arrow on the cube: they say the same thing */
+.now-box { display: grid; gap: 12px }
+.now { display: flex; align-items: center; gap: 16px; min-height: 80px }
+.now > b { flex: none; display: grid; place-items: center; min-width: 74px; height: 74px; border-radius: 21px; background: var(--arrow); color: #fff; font-size: 36px; font-weight: 700; line-height: 1 }
+.now > b svg { width: 34px; height: 34px; stroke-width: 3 }
+.now[data-kind='whole'] > b { border-radius: 50% }
+.now[data-kind='back'] > b { background: var(--arrow-back) }
+.now[data-kind='done'] > b { background: var(--good); color: var(--paper) }
+.now strong { display: block; font-size: 24px; font-weight: 700; line-height: 1.15; text-wrap: balance }
+.now span { display: block; margin-top: 3px; font-size: 15px; line-height: 1.35; color: var(--mute) }
+.now-box .strip-box { justify-items: start }
+.now-box .strip { justify-content: flex-start }
+.step .about h2 { font-size: 17px; font-weight: 600 }
+.step .about p { margin-top: 3px; font-size: 15px; line-height: 1.45; color: var(--mute) }
 .undo { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; font-weight: 500; color: var(--bad) }
 .undo b { display: grid; place-items: center; min-width: 34px; height: 34px; padding: 0 7px; border-radius: 10px; background: var(--bad); color: var(--paper); font-size: 17px }
 .outcome { min-height: 1.5em; margin: -6px auto; font-weight: 600; text-align: center }
@@ -190,8 +214,8 @@ nav button[aria-current] { color: var(--ink); background: var(--soft) }
 .letter[data-slipped] { color: var(--bad) }
 .clock { max-width: none; text-align: center; font-weight: 700; font-size: clamp(60px, 19vw, 96px); line-height: 1; font-variant-numeric: tabular-nums }
 
-.stages { display: flex; justify-content: center; gap: 5px }
-.stages li { flex: 0 1 34px; height: 10px; border-radius: 4px; background: color-mix(in srgb, var(--ink) 18%, transparent) }
+.stages { position: absolute; inset: auto 16px 0; display: flex; gap: 4px }
+.stages li { flex: 1; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 18%, transparent) }
 .stages [data-state='past'] { background: var(--ink) }
 .stages [data-state='now'] { background: var(--grape) }
 

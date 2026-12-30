@@ -110,6 +110,15 @@ class FakeCube extends EventTarget {
     this.packet(Array.from({ length: bits.length / 8 }, (_, i) => parseInt(bits.slice(i * 8, i * 8 + 8).join(''), 2)))
   }
 
+  /** Report how it is held: a unit quaternion, x red, y blue, z white */
+  tilt(x: number, y: number, z: number, w: number) {
+    const whole = [w, x, y, z].flatMap((v) => {
+      const n = Math.round(Math.abs(v) * 0x7fff) | (v < 0 ? 0x8000 : 0)
+      return [n >> 8, n & 255]
+    })
+    this.packet([0xec, 16, ...whole])
+  }
+
   /** Turn a face the way a hand does */
   turn(move: Move) {
     const face = FACES.indexOf(move[0] as 'U')

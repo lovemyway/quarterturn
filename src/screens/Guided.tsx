@@ -14,6 +14,7 @@ import { usePerform } from '../view/perform'
 import { cubeScene } from '../view/scene'
 import { Pad } from '../view/Pad'
 import { Strip } from '../view/Strip'
+import { Now as Card } from '../view/Now'
 import { holdText, Session } from '../view/ui'
 import { go, leave } from '../route'
 import { currentBox, Method } from './Method'
@@ -50,6 +51,8 @@ function roundOf(step: Step, hold: Hold): number | null {
   if (c.kind === 'free' && done.slice((step.parts[0] ?? []).length).join() !== alg.join()) return null
   return alg.reduce((n, m) => n + report(hold, m).length, 0)
 }
+
+const LOST = 'That is a different way. Take the turns back, or rest for a moment and the coach plans again from here.'
 
 function Advice({ now, onDone }: { now: Now; onDone: (hold?: Hold) => void }) {
   const [box] = useState(currentBox)
@@ -96,27 +99,38 @@ function Advice({ now, onDone }: { now: Now; onDone: (hold?: Hold) => void }) {
     },
   )
   const lost = useReplan(perform.undo.length, choosing, again)
-  const written = perform.moves.join() === moves.join()
+  const shown = perform.moves.join() === moves.join() ? parts : [[...perform.moves]]
   return (
-    <Session title={chapters[at].name} back="solve" over={<Chapters list={chapters} at={at} />}>
+    <Session title={chapters[at].name} back="solve" parts={<Chapters list={chapters} at={at} />}
+      over={<p className="tally">{holdText(perform.hold ?? now.hold)}</p>}>
       <div className="step">
         {choosing ? <Method /> : (
           <>
-            <h2>{secret && perform.phase !== 'done' ? 'You know this one' : step.title}</h2>
-            <p>
-              {lost ? 'That is a different way. Take the turns back, or rest for a moment and the coach plans again from here.'
-                : secret && step.stage === 'pairs' ? 'Hold the slot of the marked corner and edge at the front right, then put the pair in from memory.'
-                : secret ? 'Look at the cube, line it up and do it from memory.' : step.why}
-            </p>
-            <Strip parts={written ? parts : [[...perform.moves]]} at={perform.at} undo={perform.undo} words
-              visible={(i) => !secret || perform.phase === 'done' || 'xyz'.includes(perform.moves[i]?.[0])} />
+            {secret ? (
+              <>
+                <h2>{perform.phase === 'done' ? step.title : 'You know this one'}</h2>
+                <p>
+                  {lost ? LOST : step.stage === 'pairs' ? 'Hold the slot of the marked corner and edge at the front right, then put the pair in from memory.'
+                    : 'Look at the cube, line it up and do it from memory.'}
+                </p>
+                <Strip parts={shown} at={perform.at} spin={perform.spin.length} undo={perform.undo}
+                  visible={(i) => perform.phase === 'done' || 'xyz'.includes(perform.moves[i]?.[0])} />
+              </>
+            ) : (
+              <>
+                <Card parts={shown} perform={perform} />
+                <div className="about">
+                  <h2>{step.title}</h2>
+                  <p>{lost ? LOST : step.why}</p>
+                </div>
+              </>
+            )}
             {lost && <button type="button" className="second" onClick={again}>Plan again now</button>}
             {secret && !lost && <button type="button" className="second" onClick={() => setPeeked(true)}>Show the moves</button>}
             <Pad onPress={perform.press} more={moves.some((m) => /[rMf]/.test(m))} />
           </>
         )}
         <div className="foot quiet">
-          {!choosing && <span>{holdText(now.hold)}</span>}
           {!choosing && !secret && teaches && (
             <button type="button" onClick={() => go(`case-${teaches.id}`)}>{last ? `Practise ${teaches.name}` : 'Practise this one'}</button>
           )}

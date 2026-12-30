@@ -1,4 +1,4 @@
-import { amount, base, type Base, type Move } from '../cube/moves'
+import { amount, base, isRotation, type Base, type Move } from '../cube/moves'
 
 /** What each letter does, in words you can follow with your hands: [clockwise, counter-clockwise, what turns] */
 const WORDS: Record<Base, [string, string, string]> = {
@@ -17,15 +17,15 @@ const WORDS: Record<Base, [string, string, string]> = {
   M: ['Middle slice down', 'Middle slice up', 'Middle slice'],
   E: ['Belt to the right', 'Belt to the left', 'Belt'],
   S: ['Slice behind the front, clockwise', 'Slice behind the front, counter-clockwise', 'Slice behind the front'],
-  x: ['Tip the whole cube up, like R', 'Tip the whole cube down, like R’', 'Whole cube, like R'],
-  y: ['Whole cube to the left, like U', 'Whole cube to the right, like U’', 'Whole cube, like U'],
-  z: ['Tilt the whole cube clockwise, like F', 'Tilt the whole cube counter-clockwise, like F’', 'Whole cube, like F'],
+  x: ['Tip the whole cube up, like R', 'Tip the whole cube down, like R’', 'Whole cube, like R,'],
+  y: ['Whole cube to the left, like U', 'Whole cube to the right, like U’', 'Whole cube, like U,'],
+  z: ['Tilt the whole cube clockwise, like F', 'Tilt the whole cube counter-clockwise, like F’', 'Whole cube, like F,'],
 }
 
 export function describe(move: Move): string {
   const [cw, ccw, what] = WORDS[base(move)]
   const n = amount(move)
-  return n === 1 ? cw : n === 3 ? ccw : `${what}, two quarter turns`
+  return n === 1 ? cw : n === 3 ? ccw : isRotation(move) ? `${what} half way round` : `${what}, half turn`
 }
 
 /** Typographic prime for display */

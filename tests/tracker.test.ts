@@ -147,3 +147,54 @@ describe('tracker', () => {
     expect([adjusted.best.done, adjusted.slips, adjusted.best.shown[0]]).toEqual([true, 0, "U'"])
   })
 })
+
+describe('what to do now', () => {
+  const track = (alg: string) => new Tracker(parse(alg), [YELLOW_UP])
+  const feed = (tracker: Tracker, done: string) => perform(done, YELLOW_UP).forEach((m) => tracker.feed(m))
+
+  it('asks for the second half of a half turn, in the direction it was begun', () => {
+    for (const [begun, rest] of [['U', 'U'], ["U'", "U'"]]) {
+      // given
+      const tracker = track('U2 R')
+      // when
+      feed(tracker, begun)
+      // then
+      expect([tracker.at, tracker.next], begun).toEqual([0, rest])
+    }
+  })
+
+  it('knows what is left when opposite sides are turned in another order', () => {
+    // given
+    const tracker = track('R2 L U')
+    // when
+    feed(tracker, 'L R')
+    // then
+    expect([tracker.at, tracker.next]).toEqual([0, 'R'])
+    feed(tracker, 'R')
+    expect([tracker.at, tracker.next]).toEqual([2, 'U'])
+  })
+
+  it('keeps slices whole', () => {
+    // given
+    const tracker = track("M2 U")
+    // when
+    tracker.feed(perform('M2', YELLOW_UP)[0])
+    // then
+    expect(tracker.next).toBe('M2')
+  })
+
+  it('names whole-cube turns only until something is turned', () => {
+    // given
+    const tracker = track("U y2 R U")
+    // then
+    expect(tracker.spin).toEqual([])
+    feed(tracker, 'U')
+    expect([tracker.spin, tracker.next]).toEqual([['y2'], 'R'])
+    // when: a slip and back
+    tracker.feed(toCore(tracker.hold, 'F'))
+    expect([tracker.spin, tracker.next]).toEqual([[], "F'"])
+    tracker.feed(toCore(tracker.hold, "F'"))
+    // then
+    expect([tracker.spin, tracker.next]).toEqual([[], 'R'])
+  })
+})

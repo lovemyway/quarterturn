@@ -11,6 +11,7 @@ import { useLink } from '../bluetooth/link'
 import { usePerform } from '../view/perform'
 import { cubeScene } from '../view/scene'
 import { Pad } from '../view/Pad'
+import { Now } from '../view/Now'
 import { Strip } from '../view/Strip'
 import { holdText, plural, Session } from '../view/ui'
 
@@ -74,7 +75,7 @@ function Mix({ moves, text, onReady }: { moves: Move[]; text: string; onReady: (
   return (
     <div className="step">
       <p>{text}</p>
-      <Strip parts={parts} at={perform.at} undo={perform.undo} words />
+      <Now parts={parts} perform={perform} />
       <Pad onPress={perform.press} />
     </div>
   )

@@ -23,6 +23,15 @@ export const holdAfter = (hold: Hold, rotations: readonly Move[]): Hold => rotat
 /** Yellow up, green in front: the usual hold once the white layer is done */
 export const YELLOW_UP: Hold = holdAfter(WHITE_UP, ['z2'])
 
+const REACH = ['', 'x', 'x2', "x'", 'z', "z'"].flatMap((a) => ['', 'y', 'y2', "y'"].map((b) => [a, b].filter(Boolean)))
+
+/** Whole-cube turns that lead from one hold to another */
+export const between = (from: Hold, to: Hold): Move[] =>
+  REACH.find((path) => holdAfter(from, path).join('') === to.join('')) ?? []
+
+/** Whole-cube turns that lead from yellow up, green in front to this hold */
+export const pathTo = (hold: Hold): Move[] => between(YELLOW_UP, hold)
+
 /** The same face on top, any side in front */
 export const spins = (hold: Hold): Hold[] => [
   hold,

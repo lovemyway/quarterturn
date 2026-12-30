@@ -13,6 +13,7 @@ import { CaseArt } from '../view/CaseArt'
 import { cubeScene } from '../view/scene'
 import { usePerform } from '../view/perform'
 import { Pad } from '../view/Pad'
+import { Now } from '../view/Now'
 import { Strip } from '../view/Strip'
 import { holdText, plural, Session } from '../view/ui'
 import { go, leave } from '../route'
@@ -62,8 +63,8 @@ function Mix({ moves, onReady }: { moves: Move[]; onReady: () => void }) {
   )
   return (
     <div className="step">
+      <Now parts={parts} perform={perform} />
       <p>{holdText(YELLOW_UP)}. It does not have to be solved first.</p>
-      <Strip parts={parts} at={perform.at} undo={perform.undo} />
       <Pad onPress={perform.press} />
       <div className="foot quiet">
         <button type="button" disabled={!mixed} onClick={onReady}>Already mixed, start from here</button>

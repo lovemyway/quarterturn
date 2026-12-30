@@ -2,13 +2,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Kind } from '../data/algs'
 import { reached } from '../cube/cases'
-import { spins, YELLOW_UP, type Hold } from '../cube/hold'
-import { apply, solved, type Cube, type Move } from '../cube/moves'
+import { holdAfter, spins, YELLOW_UP, type Hold } from '../cube/hold'
+import { apply, invert, isRotation, solved, type Cube, type Move } from '../cube/moves'
 import { Paths, type Tracker } from '../cube/tracker'
 import { live, type LiveTurn } from '../store/live'
 import { progress } from '../store/progress'
 import { sound } from '../sound'
+import { onGyro, tiltNow, useLink } from '../bluetooth/link'
 import { cubeScene } from './scene'
+import { hasSpun } from './tilt'
 
 export interface Task {
   /** A new key starts over */
@@ -42,17 +44,30 @@ export interface Performance {
   /** Moves to take back, empty when all is well */
   undo: Move[]
   phase: 'ready' | 'going' | 'done'
+  /** What to do now: the way back after a slip, else what is left of the move at `at` */
+  next: Move | undefined
+  /** Turn the whole cube like this first. Empty once that has been noticed. */
+  spin: Move[]
+  /** How the cube on screen is held, when there is only one possibility */
+  hold: Hold | null
+  /** The same once `spin` has been done */
+  to: Hold | null
   press(move: Move): void
   restart(): void
 }
+
+type Shown = Omit<Performance, 'press' | 'restart'>
+
+/** The picture waits for the hands to turn the whole cube, but not for ever. Cubes that do not say how they are held get a short look. */
+const WAIT = { feeling: 4500, blind: 1500 }
 
 /** The side that was in front last time is the best guess for the next time */
 let usual: Hold = YELLOW_UP
 
 export function usePerform(task: Task, onDone: (finish: Finish) => void): Performance {
   const [round, setRound] = useState(0)
-  const [state, setState] = useState<Pick<Performance, 'at' | 'moves' | 'undo' | 'phase'>>({
-    at: 0, moves: task.paths[0], undo: [], phase: 'ready',
+  const [state, setState] = useState<Shown>({
+    at: 0, moves: task.paths[0], undo: [], phase: 'ready', next: task.paths[0][0], spin: [], hold: null, to: null,
   })
   const current = useRef<Tracker | null>(null)
   const done = useRef(onDone)
@@ -60,10 +75,13 @@ export function usePerform(task: Task, onDone: (finish: Finish) => void): Perfor
   const arrow = useRef(task.arrow)
   arrow.current = task.arrow
 
+  /** Moves of the tracker that are not in the picture yet, because the hands have to follow first */
+  const behind = useRef<Move[]>([])
+
   const point = useCallback((tracker: Tracker) => {
-    const next = tracker.slipped ? tracker.undo[0] : tracker.moves[tracker.at]
+    const next = behind.current[0] ?? tracker.next
     const wanted = tracker.slipped || arrow.current
-    cubeScene()?.hint(wanted && progress.getState().settings.arrows && next ? next : null)
+    cubeScene()?.hint(wanted && progress.getState().settings.arrows && next ? next : null, tracker.slipped)
   }, [])
 
   useEffect(() => {
@@ -73,14 +91,58 @@ export function usePerform(task: Task, onDone: (finish: Finish) => void): Perfor
     const start = task.start ?? scene?.state ?? solved()
     const appeared = performance.now()
     const turns: LiveTurn[] = []
-    let displayed = [...paths.best.shown]
+    let displayed: Move[] = []
     let over = false
+    let unwatch = () => {}
+
+    const snapshot = (best: Tracker): Shown => ({
+      at: best.at, moves: best.moves, undo: over ? [] : best.undo, phase: over ? 'done' : turns.length ? 'going' : 'ready',
+      next: best.next, spin: over ? [] : best.spin,
+      hold: holds.length === 1 ? holdAfter(best.hold, invert(behind.current)) : null,
+      to: holds.length === 1 ? best.hold : null,
+    })
+
+    /** Bring the picture up to date. Whole-cube turns that come next are asked for before they are shown. */
+    const draw = (best: Tracker, ms: number) => {
+      unwatch()
+      const { shown, spin } = best
+      const asks = spin.length > 0 && !over && arrow.current ? spin : []
+      const now = shown.slice(0, shown.length - asks.length)
+      if (displayed.every((m, i) => now[i] === m)) now.slice(displayed.length).forEach((m) => void scene?.turn(m, isRotation(m) ? 420 : ms))
+      else scene?.show(apply(start, now))
+      displayed = now
+      behind.current = [...asks]
+      if (asks.length > 0) unwatch = watch(best, asks)
+    }
+
+    const watch = (best: Tracker, spin: Move[]) => {
+      const before = tiltNow()
+      const hold = holdAfter(best.hold, invert(spin))
+      const follow = (noticed: boolean) => {
+        stopWatching()
+        spin.forEach((m) => void scene?.turn(m, noticed ? 320 : 640))
+        displayed = [...displayed, ...spin]
+        behind.current = []
+        if (noticed) sound.step()
+        // The cube on screen has just done it. A real one may still have to.
+        const done = noticed || useLink.getState().status !== 'on'
+        setState((old) => ({ ...old, spin: done ? [] : old.spin, hold: old.to }))
+        point(best)
+      }
+      const timer = setTimeout(() => follow(false), before ? WAIT.feeling : WAIT.blind)
+      const deaf = before ? onGyro((tilt) => hasSpun(hold, spin, before, tilt) && follow(true)) : () => {}
+      const stopWatching = () => {
+        clearTimeout(timer)
+        deaf()
+      }
+      return stopWatching
+    }
 
     current.current = paths.best
-    if (task.start) scene?.show(apply(start, displayed))
-    else displayed.forEach((m) => void scene?.turn(m, 260))
+    if (task.start) scene?.show(start)
     scene?.focus(task.dim, task.mark)
-    setState({ at: paths.best.at, moves: paths.best.moves, undo: [], phase: 'ready' })
+    draw(paths.best, 260)
+    setState(snapshot(paths.best))
     point(paths.best)
 
     const stop = live.onTurn((turn) => {
@@ -90,17 +152,13 @@ export function usePerform(task: Task, onDone: (finish: Finish) => void): Perfor
       const best = paths.best
       current.current = best
 
-      const shown = best.shown
-      if (displayed.every((m, i) => shown[i] === m)) shown.slice(displayed.length).forEach((m) => void scene?.turn(m, 110))
-      else scene?.show(apply(start, shown))
-      displayed = [...shown]
-
       // Someone may know another algorithm for this case. Fine, as long as it gets there.
-      over = best.done || (task.goal !== undefined && reached(task.goal, apply(start, shown)))
+      over = best.done || (task.goal !== undefined && reached(task.goal, apply(start, best.shown)))
+      draw(best, 110)
       if (outcome === 'slip') sound.slip()
       else if (!over && (outcome === 'step' || outcome === 'back')) sound.step()
 
-      setState({ at: best.at, moves: best.moves, undo: over ? [] : best.undo, phase: over ? 'done' : 'going' })
+      setState(snapshot(best))
       if (over) {
         sound.done()
         scene?.hint(null)
@@ -116,6 +174,8 @@ export function usePerform(task: Task, onDone: (finish: Finish) => void): Perfor
     })
     return () => {
       stop()
+      unwatch()
+      behind.current = []
       scene?.hint(null)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a task is identified by its key

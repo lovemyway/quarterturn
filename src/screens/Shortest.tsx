@@ -8,7 +8,7 @@ import { findShortest } from '../store/shortest'
 import { usePerform } from '../view/perform'
 import { cubeScene } from '../view/scene'
 import { Pad } from '../view/Pad'
-import { Strip } from '../view/Strip'
+import { Now } from '../view/Now'
 import { holdText, plural, Session } from '../view/ui'
 import { Method } from './Method'
 import { useMethodSwitch, useReplan } from './replan'
@@ -97,15 +97,17 @@ function Follow({ answer, started, paused, core, hold, onAgain }: Props & { answ
 
   return (
     <>
-      <h2>{started ? `${plural(left, 'turn')} left` : `Solved in ${plural(moves.length, 'turn')}`}</h2>
-      <p role="status">
-        {lost ? 'That is a different way. Take the turns back, or rest for a moment and the app looks for a new one from here.'
-          : started ? 'Just follow along. It looks like chaos until the last few turns.'
-          : answer.proven ? 'This is the fewest possible. A half turn counts as one.'
-          : answer.final ? 'The shortest way found in four seconds, usually within a turn or two of the best possible. A half turn counts as one.'
-          : 'Still looking for a shorter way. Start whenever you like.'}
-      </p>
-      <Strip parts={parts} at={perform.at} undo={perform.undo} words />
+      <Now parts={parts} perform={perform} />
+      <div className="about">
+        <h2>{started ? `${plural(left, 'turn')} left` : `Solved in ${plural(moves.length, 'turn')}`}</h2>
+        <p role="status">
+          {lost ? 'That is a different way. Take the turns back, or rest for a moment and the app looks for a new one from here.'
+            : started ? 'Just follow along. It looks like chaos until the last few turns.'
+            : answer.proven ? 'This is the fewest possible. A half turn counts as one.'
+            : answer.final ? 'The shortest way found in four seconds, usually within a turn or two of the best possible. A half turn counts as one.'
+            : 'Still looking for a shorter way. Start whenever you like.'}
+        </p>
+      </div>
       {lost && <button type="button" className="second" onClick={again}>Look again now</button>}
       <Pad onPress={perform.press} />
     </>
