@@ -1,11 +1,11 @@
-import { X } from 'lucide-react'
+import { Volume2, VolumeX, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useLink } from '../bluetooth/link'
-import { holdAfter, type Hold } from '../cube/hold'
-import { invert, type Move } from '../cube/moves'
 import { leave } from '../route'
 import { CubeView } from './CubeView'
 import { ui } from '../store/ui'
+import { useProgress } from '../store/progress'
+import { canSpeak, toggleVoice } from '../voice'
 
 export function CubeButton({ short = false }: { short?: boolean }) {
   const { status, battery } = useLink()
@@ -21,6 +21,16 @@ export function CubeButton({ short = false }: { short?: boolean }) {
   )
 }
 
+/** Next to the moves, because that is where it is missed */
+function VoiceButton() {
+  const on = useProgress((s) => s.settings.voice !== 'off')
+  return (
+    <button type="button" className="icon" aria-label="Read moves aloud" aria-pressed={on} onClick={toggleVoice}>
+      {on ? <Volume2 /> : <VolumeX />}
+    </button>
+  )
+}
+
 interface SessionProps {
   title: string
   /** 0 to 1 */
@@ -30,16 +40,19 @@ interface SessionProps {
   back: string
   over?: ReactNode
   gyro?: boolean
+  /** There are moves to follow, which can also be read aloud */
+  talks?: boolean
   children: ReactNode
 }
 
 /** Full-screen practice: cube on top, instructions within reach of the thumb */
-export function Session({ title, progress, parts, back, over, gyro, children }: SessionProps) {
+export function Session({ title, progress, parts, back, over, gyro, talks, children }: SessionProps) {
   return (
     <main className="session">
       <header>
         <button type="button" className="icon" aria-label="Close" onClick={() => leave(back)}><X /></button>
         <h1>{title}</h1>
+        {talks && canSpeak && <VoiceButton />}
         <CubeButton short />
         {progress !== undefined && (
           <div className="meter" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-label="Progress">
@@ -70,13 +83,6 @@ export function Page({ title, children, aside }: { title: string; children: Reac
   )
 }
 
-const FACE: Record<string, string> = { U: 'white', R: 'red', F: 'green', D: 'yellow', L: 'orange', B: 'blue' }
-export const holdText = (hold: readonly string[]) => `${cap(FACE[hold[0]])} on top, ${FACE[hold[2]]} in front`
-/** A whole-cube turn, told by the colours that end up on top and in front */
-export function spinText(spin: readonly Move[], after: Hold) {
-  const before = holdAfter(after, invert([...spin]))
-  return after[0] === before[0] ? `Whole cube: ${FACE[after[2]]} side to the front` : `Whole cube: ${FACE[after[0]]} on top, ${FACE[after[2]]} in front`
-}
-const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
+export { holdText, spinText } from '../data/colours'
 
-export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+export { plural } from './plural'

@@ -36,12 +36,18 @@ function nextMove(last?: Move): Move {
 /** After an M or a small letter some people keep the new hold, others go back to yellow up. Accept both. */
 const holdsFor = (hold: Hold): Hold[] => (hold.join() === YELLOW_UP.join() ? [hold] : [hold, YELLOW_UP])
 
+/** As part of the day's practice a drill ends after so many */
+export interface Limited {
+  limit?: number
+  onEnd?: () => void
+}
+
 function Score({ streak }: { streak: number }) {
   return <p className="tally">{streak === 0 ? 'Take your time, speed comes later' : `${streak} in a row`}</p>
 }
 
 /** One letter at a time. `mode` decides whether you do it or undo it. */
-export function TurnIt({ mode }: { mode: 'do' | 'undo' }) {
+export function TurnIt({ mode, limit = Infinity, onEnd }: { mode: 'do' | 'undo' } & Limited) {
   const [q, setQ] = useState<{ n: number; move: Move; hold: Hold }>(() => ({ n: 0, move: nextMove(), hold: YELLOW_UP }))
   const [streak, setStreak] = useState(0)
   const [help, setHelp] = useState(false)
@@ -63,10 +69,11 @@ export function TurnIt({ mode }: { mode: 'do' | 'undo' }) {
     progress.getState().read(target[0], right, Math.min(8000, f.look))
     setStreak((s) => (right ? s + 1 : 0))
     setTimeout(() => {
+      if (q.n + 1 >= limit) return onEnd?.()
       setHelp(false)
       setQ({ n: q.n + 1, move: nextMove(q.move), hold: f.hold })
     }, f.slips ? 700 : 260)
-  }, [q, help, target])
+  }, [q, help, target, limit, onEnd])
 
   return (
     <Session title={mode === 'do' ? 'Turn what you read' : 'Undo the turn'} back="practice" over={<Score streak={streak} />}>
@@ -172,7 +179,7 @@ export function NameIt() {
 const groups = (moves: Move[]) => Array.from({ length: Math.ceil(moves.length / 4) }, (_, i) => moves.slice(i * 4, i * 4 + 4))
 
 /** A new random line every time */
-export function ReadLine() {
+export function ReadLine({ limit = Infinity, onEnd }: Limited) {
   const [q, setQ] = useState(() => ({ n: 0, moves: sequence(8), hold: YELLOW_UP as Hold }))
   const [last, setLast] = useState('')
   const parts = useMemo(() => groups(q.moves), [q])
@@ -182,7 +189,7 @@ export function ReadLine() {
       setLast(`${(f.ms / 1000 / q.moves.length).toFixed(2)} s per move${f.slips ? '' : ', no slip'}`)
       // Longer lines once a line went well
       const length = Math.min(20, q.moves.length + (f.slips === 0 ? 2 : 0))
-      setTimeout(() => setQ({ n: q.n + 1, moves: sequence(length), hold: f.hold }), 900)
+      setTimeout(() => (q.n + 1 >= limit ? onEnd?.() : setQ({ n: q.n + 1, moves: sequence(length), hold: f.hold })), 900)
     },
   )
   return (

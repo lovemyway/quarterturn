@@ -1,11 +1,15 @@
 import { BookOpen, ChartNoAxesColumn, Dumbbell, LayoutGrid, Timer as Clock } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
 import { BY_ID } from './data/algs'
+import { isStep } from './cube/steps'
 import { go, useRoute } from './route'
 import { Algorithms, CasePage, SetPage } from './screens/Algorithms'
 import { CrossPlan } from './screens/CrossPlan'
 import { CubeSheet } from './screens/CubeSheet'
 import { Guided } from './screens/Guided'
+import { Own } from './screens/Own'
+import { StepDrill } from './screens/StepDrill'
+import { Today } from './screens/Today'
 import { Learn } from './screens/Learn'
 import { Lesson } from './screens/Lesson'
 import { KeepIt, NameIt, ReadLine, TurnIt } from './screens/Notation'
@@ -31,6 +35,8 @@ const PLAIN: Record<string, () => ReactNode> = {
   progress: () => <Progress />,
   review: () => <Review />,
   guided: () => <Guided />,
+  own: () => <Own />,
+  today: () => <Today />,
   timer: () => <Timer />,
   'cross-plan': () => <CrossPlan />,
   'turn-it': () => <TurnIt mode="do" />,
@@ -50,6 +56,7 @@ function screen(route: string): ReactNode {
   const [kind, id] = [route.slice(0, cut), route.slice(cut + 1)]
   if (kind === 'lesson') return <Lesson id={id} />
   if (kind === 'set') return <SetPage id={id} />
+  if (kind === 'step' && isStep(id)) return <StepDrill id={id} />
   if (kind === 'replay') return <Replay id={id} />
   if (BY_ID.has(id)) {
     if (kind === 'case') return <CasePage id={id} />

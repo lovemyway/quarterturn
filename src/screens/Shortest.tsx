@@ -53,7 +53,7 @@ export function Shortest({ core, hold, onAgain }: Props) {
   }, [core, again])
 
   return (
-    <Session title="Fewest turns" back="solve" over={<p className="tally">{holdText(hold)}</p>}>
+    <Session title="Fewest turns" back="solve" talks over={<p className="tally">{holdText(hold)}</p>}>
       <div className="step">
         {choosing && <Method />}
         {/* Only out of sight: the plan has to keep up with turns made in the meantime */}

@@ -6,6 +6,7 @@ import { tidyMac } from '../bluetooth/gan'
 import { progress, useProgress } from '../store/progress'
 import { ui, useUi } from '../store/ui'
 import { alignGyro } from '../view/CubeView'
+import { canSpeak, sample } from '../voice'
 
 const CANNOT: Record<Exclude<Support, 'ready'>, [string, string]> = {
   framed: ['Bluetooth is off in this preview', 'The page that shows this app does not let it use Bluetooth. Open the app at its own address in Chrome. Everything else works here with the cube on screen.'],
@@ -139,6 +140,17 @@ function Options() {
   )
   return (
     <div className="switches">
+      {canSpeak && (
+        <div className="choice" role="group" aria-label="Read moves aloud">
+          <span>Read moves aloud</span>
+          <div className="chips">
+            {([['off', 'Off'], ['words', '“Right side up”'], ['letters', '“R”']] as const).map(([id, name]) => (
+              <button key={id} type="button" aria-pressed={settings.voice === id}
+                onClick={() => { progress.getState().set({ voice: id }); sample() }}>{name}</button>
+            ))}
+          </div>
+        </div>
+      )}
       {row('sound', 'A sound for every turn')}
       {row('arrows', 'Arrows on the cube')}
       {row('gyro', 'Picture follows the cube’s tilt')}

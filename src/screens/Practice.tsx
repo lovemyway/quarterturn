@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
 import { BY_ID, SETS } from '../data/algs'
-import { useProgress } from '../store/progress'
+import { STEPS } from '../cube/steps'
+import { STEP } from '../data/steps'
+import { useProgress, type StepRecord } from '../store/progress'
 import { ui, useUi } from '../store/ui'
 import { Page, plural } from '../view/ui'
 import { go } from '../route'
@@ -25,6 +27,7 @@ const ALGS = [
 export function Practice() {
   const cards = useProgress((s) => s.cards)
   const reading = useProgress((s) => s.reading)
+  const steps = useProgress((s) => s.steps)
   const pool = useUi((s) => s.pool)
   const started = useMemo(() => Object.entries(cards).filter(([id, c]) => BY_ID.has(id) && c.reps > 0), [cards])
   const due = started.filter(([, c]) => c.due <= Date.now())
@@ -50,6 +53,14 @@ export function Practice() {
       </section>
 
       <section className="drills">
+        <h2>One step</h2>
+        <p>A few turns set your cube up, then only this step is next. Again and again, from other positions.</p>
+        <ul>
+          {STEPS.map((id) => <li key={id}><button type="button" onClick={() => go(`step-${id}`)}><b>{STEP[id].name}</b>{howStep(steps[id])}</button></li>)}
+        </ul>
+      </section>
+
+      <section className="drills">
         <h2>Notation</h2>
         <p>{shaky.length > 0 ? `You mix up ${shaky.slice(0, 4).join(', ').replaceAll("'", '’')} most. They will come up more often.` : 'Starts with R and U. More letters join as you get them right.'}</p>
         <ul>{NOTATION.map(([id, name, about]) => <li key={id}><button type="button" onClick={() => go(id)}><b>{name}</b>{about}</button></li>)}</ul>
@@ -68,6 +79,11 @@ export function Practice() {
   )
 }
 
+function howStep(r: StepRecord | undefined) {
+  if (!r) return 'Not practised yet'
+  return `Done ${r.done === 1 ? 'once' : `${r.done} times`}, ${r.need < 0.3 ? 'lately without help' : r.need < 1.2 ? 'sometimes with help' : 'mostly with the moves shown'}`
+}
+
 function when(time: number) {
   const days = Math.round((new Date(time).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86_400_000)
   if (days <= 0) return 'later today'
@@ -83,6 +99,10 @@ export function SolveHub() {
         <button type="button" className="big first" onClick={() => go('guided')}>
           <b>Guided solve</b>
           The coach reads your cube, names the step you are on and shows the moves, with the algorithms you want to use.
+        </button>
+        <button type="button" className="big" onClick={() => go('own')}>
+          <b>On your own</b>
+          The coach only watches. When you are stuck it tells you the step, then what to look for, then the moves.
         </button>
         <button type="button" className="big" onClick={() => go('timer')}>
           <b>Timed solve</b>

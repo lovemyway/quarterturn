@@ -18,6 +18,7 @@ import { Strip } from '../view/Strip'
 import { pretty } from '../data/words'
 import { plural, Session } from '../view/ui'
 import { Rounds } from './Lesson'
+import type { Limited } from './Notation'
 import { go, leave } from '../route'
 
 export interface Rep {
@@ -126,7 +127,7 @@ export function LearnCase({ id }: { id: string }) {
   }, [at, build, steps])
 
   return (
-    <Session title={over ? 'Learned' : steps[at].text} progress={at / steps.length} back={`case-${id}`}
+    <Session title={over ? 'Learned' : steps[at].text} progress={at / steps.length} back={`case-${id}`} talks={!over && steps[at].read === 'all'}
       over={!over && <Rounds of={steps.length} done={at} />}>
       {over ? <Learned c={c} onAgain={() => { setAt(4); setCurrent(build(4)) }} /> : <Runner rep={current} onResult={onResult} />}
     </Session>
@@ -156,25 +157,32 @@ function Learned({ c, onAgain }: { c: Case; onAgain: () => void }) {
 
 // ------------------------------------------------------------------ review
 
-export function Review() {
+export function Review({ limit = Infinity, onEnd }: Limited) {
   const [queue, setQueue] = useState<string[]>(() => {
     const { cards } = progress.getState()
-    return shuffle(Object.keys(cards).filter((id) => BY_ID.has(id) && cards[id].reps > 0 && cards[id].due <= Date.now()))
+    return shuffle(Object.keys(cards).filter((id) => BY_ID.has(id) && cards[id].reps > 0 && cards[id].due <= Date.now())).slice(0, limit)
   })
   const [total] = useState(queue.length)
   const [solid, setSolid] = useState(0)
+  const tries = useRef<Record<string, number>>({})
   const [current, setCurrent] = useState<Rep | null>(() => (queue[0] ? rep(queue[0], 'none', someAngle(BY_ID.get(queue[0])!)) : null))
 
   const onResult = useCallback((r: Rep, f: Finish, shown: boolean) => {
     store(r, f, shown)
     const ok = f.slips === 0 && !shown
     if (ok) setSolid((n) => n + 1)
-    // What went wrong comes back a few cases later in the same session
+    // What went wrong comes back a few cases later in the same session. Not for ever when time is short.
     const rest = queue.slice(1)
-    if (!ok) rest.splice(Math.min(3, rest.length), 0, r.id)
+    const again = (tries.current[r.id] = (tries.current[r.id] ?? 0) + 1)
+    if (!ok && (limit === Infinity || again <= 2)) rest.splice(Math.min(3, rest.length), 0, r.id)
     setQueue(rest)
     setCurrent(rest[0] ? rep(rest[0], 'none', someAngle(BY_ID.get(rest[0])!)) : null)
-  }, [queue])
+  }, [queue, limit])
+
+  const over = current === null
+  useEffect(() => {
+    if (over) onEnd?.()
+  }, [over, onEnd])
 
   return (
     <Session title="Review" progress={total ? solid / total : 1} back="practice">
@@ -235,7 +243,7 @@ export function Drill({ scenario, only }: { scenario: Scenario; only?: string })
   }, [draw])
 
   return (
-    <Session title={only ? BY_ID.get(only)!.name : TITLES[scenario]} back={only ? `case-${only}` : 'practice'}
+    <Session title={only ? BY_ID.get(only)!.name : TITLES[scenario]} back={only ? `case-${only}` : 'practice'} talks={scenario === 'read'}
       over={<p className="tally">{count.reps === 0 ? 'Go on as long as you like' : `${count.clean} of ${count.reps} clean`}</p>}>
       <Runner guess={!only && scenario === 'recall'} rep={current} onResult={onResult} />
       {only && <Times id={only} />}

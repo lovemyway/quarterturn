@@ -4,6 +4,7 @@ import { useProgress } from '../store/progress'
 import { useLink } from '../bluetooth/link'
 import { go } from '../route'
 import { Page, plural } from '../view/ui'
+import { TodayCard } from './Today'
 import { CubeView } from '../view/CubeView'
 import { useEffect } from 'react'
 import { cubeScene } from '../view/scene'
@@ -52,6 +53,7 @@ export function Learn() {
           </div>
         </div>
       </section>
+      {(started || due > 0) && <TodayCard />}
       {UNITS.map((unit) => (
         <section className="unit" key={unit.id}>
           <h2>{unit.title}</h2>

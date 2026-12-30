@@ -38,7 +38,7 @@ export function CrossPlan() {
   }, [])
 
   return (
-    <Session title="Plan the cross" back="solve" over={<p className="tally">{holdText(YELLOW_UP)}</p>}>
+    <Session title="Plan the cross" back="solve" talks={phase.name === 'mix'} over={<p className="tally">{holdText(YELLOW_UP)}</p>}>
       {phase.name === 'mix' && (
         <Mix key={n} moves={phase.moves} text={phase.text} onReady={() => { setStart(seen()); setPhase({ name: 'plan' }) }} />
       )}

@@ -2,12 +2,12 @@
 
 Learn to solve the cube, driven by a GAN smart cube over Web Bluetooth. Made for a GAN i4 and a phone on the table next to it.
 
-- **Learn**: 17 short lessons, from "what is an R" to the last layer. Every step waits for the right turn on your cube.
+- **Learn**: 17 short lessons, from "what is an R" to the last layer. Every step waits for the right turn on your cube. Below them the plan for today: about ten minutes of reviews, letters, one step repeated and a solve.
 - **Algorithms**: F2L (41), OLL (57), PLL (21), the two-look sets, the beginner method and the triggers. Each case goes from reading along, to filling gaps, to memory, to a random side. After that spaced repetition brings it back.
-- **Practice**: five notation drills and four algorithm drills. What you get wrong comes up more often.
-- **Solve**: a coach that reads your cube and explains the next step, with beginner steps, with what you have learned, with the sets you choose, or in the fewest turns a computer finds. A cross drill that compares you with the shortest way. A timer that runs by itself, with splits, replay and the last-layer cases that came up.
+- **Practice**: any of the eight beginner steps over and over, each time set up with a few turns, five notation drills and four algorithm drills. What you get wrong comes up more often.
+- **Solve**: a coach that reads your cube and explains the next step, with beginner steps, with what you have learned, with the sets you choose, or in the fewest turns a computer finds. Or a quiet one that only watches, helps in three stages when asked, and finds the way back when something has come apart. A cross drill that compares you with the shortest way. A timer that runs by itself, with splits, replay and the last-layer cases that came up.
 
-Everything is held yellow up, green in front. Progress stays in the browser.
+Moves can be read aloud, in words or by letter. Everything is held yellow up, green in front. Progress stays in the browser.
 
 ## Run
 
@@ -48,6 +48,7 @@ GAN cubes encrypt their packets with a key salted with their Bluetooth address, 
 | `src/cube/coach.ts` | One explained step at a time, from any state |
 | `src/cube/toolbox.ts` | Pairs and last layer with a given set of algorithms |
 | `src/cube/shortest.ts`, `explore.ts` | Kociemba's two-phase search from six sides, run in a worker for four seconds |
+| `src/cube/steps.ts` | One beginner step at a time: setting a cube up for it, and hints for any hold |
 | `src/cube/cross.ts` | Shortest white cross, and mixes of a given difficulty |
 | `src/cube/cases.ts`, `schedule.ts`, `splits.ts` | Case recognition, spaced repetition, solve analysis |
 | `src/bluetooth/gan.ts` | GAN protocol generations 2 to 4, no Bluetooth calls, testable |

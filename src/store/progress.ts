@@ -28,8 +28,25 @@ export interface Day {
   reps: number
 }
 
+/** How one step of the beginner's way is going */
+export interface StepRecord {
+  done: number
+  /** Help it took lately: 0 none, 1 what to look for, 2 the moves. A running average. */
+  need: number
+  at: number
+}
+
+/** The ten minutes of one day: what they consist of, and how much of it is done */
+export interface Daily {
+  day: string
+  plan: string[]
+  done: number
+}
+
 export interface Settings {
   sound: boolean
+  /** Says the next move, in words to follow with the hands or by its letter */
+  voice: 'off' | 'words' | 'letters'
   /** Milliseconds per quarter turn when the app shows a move */
   pace: number
   arrows: boolean
@@ -49,6 +66,8 @@ interface Data {
   reading: Record<string, Reading>
   days: Record<string, Day>
   solves: Solve[]
+  steps: Record<string, StepRecord>
+  daily: Daily | null
   memory: number
   /** Turns the crosses in the cross drill need */
   cross: number
@@ -64,6 +83,8 @@ interface Actions {
   read(move: string, right: boolean, ms: number): void
   remember(length: number): void
   level(cross: number): void
+  step(id: string, help: number): void
+  schedule(daily: Daily): void
   addSolve(solve: Solve): void
   removeSolve(id: string): void
   set(settings: Partial<Settings>): void
@@ -72,9 +93,9 @@ interface Actions {
 }
 
 const EMPTY: Data = {
-  cards: {}, lessons: {}, reading: {}, days: {}, solves: [], memory: 3, cross: 2,
+  cards: {}, lessons: {}, reading: {}, days: {}, solves: [], steps: {}, daily: null, memory: 3, cross: 2,
   settings: {
-    sound: true, pace: 420, arrows: true, gyro: true,
+    sound: true, voice: 'off', pace: 420, arrows: true, gyro: true,
     method: 'beginner', sets: ['f2l', 'oll2', 'pll2'], direct: false, blind: true,
   },
 }
@@ -114,8 +135,8 @@ const safe: StateStorage = {
 let pendingTurns = 0
 let timer: ReturnType<typeof setTimeout> | undefined
 
-const data = ({ cards, lessons, reading, days, solves, memory: length, cross, settings }: Data): Data => ({
-  cards, lessons, reading, days, solves, memory: length, cross, settings,
+const data = ({ cards, lessons, reading, days, solves, steps, daily, memory: length, cross, settings }: Data): Data => ({
+  cards, lessons, reading, days, solves, steps, daily, memory: length, cross, settings,
 })
 
 export const progress = createStore<Data & Actions>()(
@@ -149,6 +170,12 @@ export const progress = createStore<Data & Actions>()(
         },
         remember: (length) => set({ memory: length }),
         level: (cross) => set({ cross, ...day({ reps: 1 }) }),
+        step: (id, help) => {
+          const old = get().steps[id]
+          const need = old ? old.need * 0.6 + help * 0.4 : help
+          set({ steps: { ...get().steps, [id]: { done: (old?.done ?? 0) + 1, need, at: Date.now() } }, ...day({ reps: 1 }) })
+        },
+        schedule: (daily) => set({ daily }),
         addSolve: (solve) => set({ solves: [...get().solves, solve].slice(-500) }),
         removeSolve: (id) => set({ solves: get().solves.filter((s) => s.id !== id) }),
         set: (settings) => set({ settings: { ...get().settings, ...settings } }),

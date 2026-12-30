@@ -5,13 +5,13 @@
  */
 import { apply, base, FACES, parse, pieceOf, solved, turn, write, type Cube, type Face, type Move } from './moves'
 import { rotateHold, seenFrom, stickerIds, YELLOW_UP, type Hold } from './hold'
-import { settle } from './cases'
+import { settle, topYellow } from './cases'
 import { crossSolution } from './cross'
 import { lineUp } from './rep'
 import { allPairs, BEGINNER, has, lastLayer, lift, pair, type Play, type Toolbox } from './toolbox'
 import { spotPair, spotTop } from '../data/spot'
 
-type Progress = 'daisy' | 'cross' | 'corners' | 'middle' | 'top-cross' | 'top-edges' | 'place' | 'twist' | 'align' | 'done'
+export type Progress = 'daisy' | 'cross' | 'corners' | 'middle' | 'top-cross' | 'top-edges' | 'place' | 'twist' | 'align' | 'done'
 export type Stage = Progress | 'pairs' | 'oll' | 'pll'
 
 export interface Step {
@@ -93,6 +93,25 @@ export function stageOf(core: Cube, hold: Hold = YELLOW_UP): Progress {
   if (!TOP_CORNERS.every((i) => placed(lined, i))) return 'place'
   if (!all(lined, TOP_CORNERS)) return 'twist'
   return all(c, TOP_EDGES) ? 'done' : 'align'
+}
+
+export const ORDER: readonly Progress[] = ['daisy', 'cross', 'corners', 'middle', 'top-cross', 'top-edges', 'place', 'twist', 'align', 'done']
+
+/**
+ * How far a solve is, as a number that grows with every piece that is finished: ten for every
+ * stage. With OLL the top gets yellow first, and which side its pieces are on does not count until then.
+ */
+export function headway(core: Cube, box: Toolbox = BEGINNER): number {
+  const c = settle(seenFrom(core, YELLOW_UP))
+  const stage = stageOf(core)
+  const pieces: Partial<Record<Progress, () => number>> = {
+    daisy: () => CROSS.filter((id) => c[id] === id || PETALS.some((p) => c[p] === id)).length,
+    cross: () => count(c, CROSS),
+    corners: () => count(c, CORNERS),
+    middle: () => count(c, MIDDLE),
+  }
+  if (has(box, 'oll') && ['top-edges', 'place', 'twist'].includes(stage)) return topYellow(c) ? 75 : 50
+  return ORDER.indexOf(stage) * 10 + (pieces[stage]?.() ?? 0)
 }
 
 const cheapest = <T extends { cost: number }>(options: T[]): T | undefined => options.sort((a, b) => a.cost - b.cost)[0]

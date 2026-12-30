@@ -6,8 +6,9 @@ import { holdAfter, spins, YELLOW_UP, type Hold } from '../cube/hold'
 import { apply, invert, isRotation, solved, type Cube, type Move } from '../cube/moves'
 import { Paths, type Tracker } from '../cube/tracker'
 import { live, type LiveTurn } from '../store/live'
-import { progress } from '../store/progress'
+import { progress, useProgress } from '../store/progress'
 import { sound } from '../sound'
+import { hush, instruct } from '../voice'
 import { onGyro, tiltNow, useLink } from '../bluetooth/link'
 import { cubeScene } from './scene'
 import { hasSpun } from './tilt'
@@ -75,13 +76,27 @@ export function usePerform(task: Task, onDone: (finish: Finish) => void): Perfor
   const arrow = useRef(task.arrow)
   arrow.current = task.arrow
 
+  /** Only then the colours that come to the front can be named */
+  const known = useRef(false)
+  known.current = task.holds?.length === 1
+
   /** Moves of the tracker that are not in the picture yet, because the hands have to follow first */
   const behind = useRef<Move[]>([])
+
+  const said = useRef('')
 
   const point = useCallback((tracker: Tracker) => {
     const next = behind.current[0] ?? tracker.next
     const wanted = tracker.slipped || arrow.current
     cubeScene()?.hint(wanted && progress.getState().settings.arrows && next ? next : null, tracker.slipped)
+
+    // Aloud only what is there to be read, and only once
+    if (!arrow.current || !next) return
+    const line = { move: next, spin: behind.current, to: known.current ? tracker.hold : null, back: tracker.slipped, half: !tracker.slipped && next !== tracker.moves[tracker.at] && behind.current.length === 0 }
+    const key = [tracker.at, next, tracker.undo.length, behind.current.length].join()
+    if (key === said.current) return
+    said.current = key
+    instruct(line)
   }, [])
 
   useEffect(() => {
@@ -139,6 +154,7 @@ export function usePerform(task: Task, onDone: (finish: Finish) => void): Perfor
     }
 
     current.current = paths.best
+    said.current = ''
     if (task.start) scene?.show(start)
     scene?.focus(task.dim, task.mark)
     draw(paths.best, 260)
@@ -160,6 +176,7 @@ export function usePerform(task: Task, onDone: (finish: Finish) => void): Perfor
 
       setState(snapshot(best))
       if (over) {
+        hush()
         sound.done()
         scene?.hint(null)
         if (!task.holds) usual = best.started
@@ -175,15 +192,19 @@ export function usePerform(task: Task, onDone: (finish: Finish) => void): Perfor
     return () => {
       stop()
       unwatch()
+      hush()
       behind.current = []
       scene?.hint(null)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a task is identified by its key
   }, [task.key, round, point])
 
+  const voice = useProgress((s) => s.settings.voice)
   useEffect(() => {
+    // Switching the voice on is answered with the move that is due
+    said.current = ''
     if (current.current && !current.current.done) point(current.current)
-  }, [task.arrow, point])
+  }, [task.arrow, voice, point])
 
   const press = useCallback((move: Move) => {
     if (move && current.current) for (const m of current.current.press(move)) live.turn(m)

@@ -1,7 +1,7 @@
 /** Watches the real state of your cube and walks you through a whole solve. */
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { next as advise, outline, type Chapter, type Step } from '../cube/coach'
-import { seenFrom, stickerIds, toView, YELLOW_UP, type Hold } from '../cube/hold'
+import { next as advise, outline, type Step } from '../cube/coach'
+import { seenFrom, stickerIds, YELLOW_UP, type Hold } from '../cube/hold'
 import { report, shortcuts } from '../cube/tracker'
 import { apply, isSolved, parse, solved, type Cube } from '../cube/moves'
 import { level } from '../cube/schedule'
@@ -18,7 +18,7 @@ import { Now as Card } from '../view/Now'
 import { holdText, Session } from '../view/ui'
 import { go, leave } from '../route'
 import { currentBox, Method } from './Method'
-import { useMethodSwitch, useReplan } from './replan'
+import { Chapters, useMethodSwitch, useMixing, useReplan } from './replan'
 import { Shortest } from './Shortest'
 import { sound } from '../sound'
 
@@ -28,7 +28,7 @@ interface Now {
   hold: Hold
 }
 
-export function Guided() {
+export function Guided({ onEnd }: { onEnd?: () => void }) {
   const linked = useLink((s) => s.status === 'on')
   const [now, setNow] = useState<Now>(() => ({ n: 0, core: live.cube, hold: YELLOW_UP }))
   const refresh = useCallback((hold?: Hold) => setNow((old) => ({ n: old.n + 1, core: live.cube, hold: hold ?? old.hold })), [])
@@ -36,7 +36,7 @@ export function Guided() {
   // Connecting, or a state that arrives without turns
   useEffect(() => live.onJump(() => refresh()), [refresh])
 
-  if (isSolved(now.core)) return <Finished linked={linked} started={now.n > 0} onScramble={() => refresh(YELLOW_UP)} />
+  if (isSolved(now.core)) return <Finished linked={linked} started={now.n > 0} onScramble={() => refresh(YELLOW_UP)} onEnd={onEnd} />
   // Read per plan: choosing another method starts a new one
   if (progress.getState().settings.method === 'shortest') return <Shortest key={now.n} core={now.core} hold={now.hold} onAgain={refresh} />
   return <Advice key={now.n} now={now} onDone={refresh} />
@@ -102,7 +102,7 @@ function Advice({ now, onDone }: { now: Now; onDone: (hold?: Hold) => void }) {
   const shown = perform.moves.join() === moves.join() ? parts : [[...perform.moves]]
   return (
     <Session title={chapters[at].name} back="solve" parts={<Chapters list={chapters} at={at} />}
-      over={<p className="tally">{holdText(perform.hold ?? now.hold)}</p>}>
+      talks over={<p className="tally">{holdText(perform.hold ?? now.hold)}</p>}>
       <div className="step">
         {choosing ? <Method /> : (
           <>
@@ -142,15 +142,7 @@ function Advice({ now, onDone }: { now: Now; onDone: (hold?: Hold) => void }) {
   )
 }
 
-function Chapters({ list, at }: { list: Chapter[]; at: number }) {
-  return (
-    <ol className="stages" aria-label={`Part ${at + 1} of ${list.length}: ${list[at].name}`}>
-      {list.map((c, i) => <li key={c.name} data-state={i < at ? 'past' : i === at ? 'now' : 'next'} title={c.name} />)}
-    </ol>
-  )
-}
-
-function Finished({ linked, started, onScramble }: { linked: boolean; started: boolean; onScramble: () => void }) {
+function Finished({ linked, started, onScramble, onEnd }: { linked: boolean; started: boolean; onScramble: () => void; onEnd?: () => void }) {
   useEffect(() => {
     const scene = cubeScene()
     scene?.colours(YELLOW_UP)
@@ -160,18 +152,8 @@ function Finished({ linked, started, onScramble }: { linked: boolean; started: b
       sound.done()
       void scene?.turn('y', 700)
     }
-    if (!linked) return
-    let timer: ReturnType<typeof setTimeout>
-    const stop = live.onTurn(({ move }) => {
-      void scene?.turn(toView(YELLOW_UP, move), 110)
-      clearTimeout(timer)
-      timer = setTimeout(() => !isSolved(live.cube) && onScramble(), 1500)
-    })
-    return () => {
-      stop()
-      clearTimeout(timer)
-    }
-  }, [linked, started, onScramble])
+  }, [started])
+  useMixing(linked, onScramble)
 
   return (
     <Session title="Guided solve" back="solve">
@@ -183,10 +165,12 @@ function Finished({ linked, started, onScramble }: { linked: boolean; started: b
             : 'No cube is connected, so this runs on the cube on screen. Mix it up and follow along.'}
         </p>
         <div className="foot">
-          {!linked && (
+          {!linked && !(onEnd && started) && (
             <button type="button" className="primary" onClick={() => { live.jump(apply(solved(), scramble())); onScramble() }}>Mix it up</button>
           )}
-          <button type="button" className="second" onClick={() => leave('solve')}>{started ? 'Done' : 'Back'}</button>
+          {onEnd && started
+            ? <button type="button" className="primary" onClick={onEnd}>Go on</button>
+            : <button type="button" className="second" onClick={() => leave('solve')}>{started ? 'Done' : 'Back'}</button>}
         </div>
         <Method />
       </div>

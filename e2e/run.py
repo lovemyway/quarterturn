@@ -50,6 +50,11 @@ with sync_playwright() as p:
         '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
     context = browser.new_context(viewport={'width': 390, 'height': 780}, device_scale_factor=1.5, has_touch=True)
     context.add_init_script(path=FAKE)
+    # What would be said, instead of a voice
+    context.add_init_script('''
+      window.said = [];
+      Object.defineProperty(window, 'speechSynthesis', { value: { getVoices: () => [], cancel() {}, speak(u) { said.push(u.text); setTimeout(() => u.onend?.(), 5) } } });
+    ''')
     page = context.new_page()
     problems = []
     page.on('pageerror', lambda e: problems.append(str(e)))
@@ -288,6 +293,188 @@ with sync_playwright() as p:
     step(f'fewest turns: {len(plan)}, and {len(second)} after wandering off')
     page.goto(URL + '#solve')
     page.get_by_text('Beginner', exact=True).click()
+
+    # ---------------------------------------------------------------- on your own
+    heading = lambda: text('.step h2')
+    ask = lambda name: page.get_by_role('button', name=name).click()
+
+    def do_shown():
+        """The moves on screen, from the hold that is written above the picture"""
+        moves = [m.replace('’', "'") for m in line()]
+        front = ['green', 'orange', 'blue', 'red'].index(text('.tally').split(', ')[1].split()[0])
+        turn(quarters(' '.join(moves), front), 25)
+        assert not slipped(), moves
+
+    page.goto(URL + '#own')
+    expect(page.get_by_role('heading', name='Mix the cube first')).to_be_visible()
+    turn(quarters('R U F'), 25)
+    expect(page.get_by_role('heading', name='Your turn')).to_be_visible(timeout=3000)
+    turn(quarters("F' U' R'"), 60)
+    expect(page.get_by_role('heading', name='Solved, all by yourself')).to_be_visible(timeout=3000)
+    turn(quarters("R U2 F' L D2 B' R2 U' F D L' B2 U R' F2"), 25)
+    expect(page.get_by_role('heading', name='Your turn')).to_be_visible(timeout=3000)
+    shot('own')
+    asked = []
+    for i in range(45):
+        if page.get_by_role('heading', name='You solved it').count():
+            break
+        ask('Which step is this?')
+        name = heading()
+        if i == 0:
+            shot('own-step')
+        ask('What do I look for?')
+        title = heading()
+        if name == 'White corners' and 'White corners' not in [n for n, _ in asked]:
+            shot('own-look')
+            # Turning the top while thinking does not change what this is about
+            turn(quarters('U'), 25)
+            ask('Show the moves')
+            assert text('.about h2') == title, (title, text('.about h2'))
+            page.wait_for_timeout(700)
+            shot('own-moves')
+        else:
+            ask('Show the moves')
+        asked.append((name, title))
+        do_shown()
+        page.wait_for_function("!document.querySelector('.now')", timeout=4000)
+        page.wait_for_timeout(80)
+        if name == 'Middle layer' and not any(n == 'lost' for n, _ in asked):
+            # Get lost, and find the way back
+            asked.append(('lost', ''))
+            turn(quarters("R U R' F"), 25)
+            expect(page.get_by_role('heading', name='Something finished has come apart')).to_be_visible(timeout=5000)
+            shot('own-lost')
+            ask('Take back 4 turns')
+            do_shown()
+            expect(page.get_by_role('heading', name='Your turn')).to_be_visible(timeout=3000)
+    expect(page.get_by_role('heading', name='You solved it')).to_be_visible(timeout=3000)
+    assert page.evaluate("fake.cube.every((v, i) => v === i)")
+    names = [n for i, (n, _) in enumerate(asked) if n != 'lost' and n not in [m for m, _ in asked[:i]]]
+    assert names[:4] == ['Daisy', 'White cross', 'White corners', 'Middle layer'], names
+    page.wait_for_timeout(300)
+    shot('own-done')
+    step(f'on your own: hints name {len(names)} steps, stay with one piece, and lead back after getting lost')
+
+    # ---------------------------------------------------------------- one step at a time
+    page.goto(URL + '#practice')
+    shot('practice')
+    lengths = {}
+    for id in ('daisy', 'cross', 'corners', 'middle', 'top-cross', 'top-edges', 'place', 'twist'):
+        page.goto(URL + '#step-' + id)
+        for round in range(1, 3):
+            expect(page.locator('.now')).to_be_visible(timeout=9000)
+            page.wait_for_timeout(100)
+            setup = [m.replace('’', "'") for m in line()]
+            lengths.setdefault(id, []).append(len(setup))
+            if id == 'middle':
+                shot(f'step-setup-{round}')
+            turn(quarters(' '.join(setup)), 25)
+            expect(page.get_by_role('button', name='What do I look for?')).to_be_visible(timeout=3000)
+            if id == 'middle' and round == 1:
+                page.wait_for_timeout(300)
+                shot('step-go')
+            for _ in range(14):
+                ask('What do I look for?')
+                ask('Show the moves')
+                do_shown()
+                page.wait_for_timeout(950)
+                if not page.get_by_role('button', name='What do I look for?').count():
+                    break
+            expect(page.get_by_text(f'{round} done, 0 without help')).to_be_visible(timeout=9000)
+    step(f'every step can be repeated, set up in {lengths}')
+
+    # ---------------------------------------------------------------- read aloud
+    page.goto(URL + '#lesson-right-top')
+    page.wait_for_timeout(300)
+    assert page.evaluate('said.length') == 0, 'speaks without being asked'
+    turn(["B"] * 4)
+    page.get_by_role('button', name='Read moves aloud').click()
+    page.wait_for_timeout(300)
+    turn(quarters('F') + quarters("F'"), 400)
+    turn(quarters('R'), 50)
+    page.wait_for_timeout(1400)
+    said = page.evaluate('said')
+    assert said == ['Right side up', 'Back: Front counter-clockwise', 'Right side up', 'Right side down'], said
+    page.get_by_role('button', name=re.compile('73')).click()
+    page.wait_for_timeout(200)
+    shot('voice')
+    page.get_by_role('button', name='“R”').click()
+    page.wait_for_timeout(300)
+    assert page.evaluate('said.at(-1)') in ('R', 'R prime'), page.evaluate('said')
+    page.get_by_role('button', name='Off', exact=True).click()
+    page.get_by_role('dialog').get_by_role('button', name='Close').click()
+    step('moves are read aloud, in words and by letter')
+
+    # ---------------------------------------------------------------- ten minutes a day
+    page.evaluate("fake.cube = Uint8Array.from({ length: 54 }, (_, i) => i); fake.state()")
+    page.wait_for_timeout(500)
+    page.goto(URL + '#learn')
+    page.wait_for_timeout(300)
+    shot('learn')
+    page.locator('.today button').click()
+    page.wait_for_timeout(300)
+    shot('today')
+    parts = page.locator('.parts b').all_inner_texts()
+    for part in parts:
+        page.locator('.foot .primary').click()
+        page.wait_for_timeout(500)
+        if part == 'Reviews':
+            for _ in range(20):
+                if page.locator('.parts').count():
+                    break
+                # Looking it up brings a case back, but only twice when time is short
+                ask('Show the moves')
+                turn(quarters(' '.join(m.replace('’', "'") for m in line())), 25)
+                page.wait_for_timeout(1500)
+        elif part == 'Letters':
+            for _ in range(15):
+                turn(quarters(text('.letter').replace('’', "'")), 20)
+                page.wait_for_timeout(420)
+        elif part == 'A guided solve':
+            page.evaluate("fake.cube = Uint8Array.from({ length: 54 }, (_, i) => i); fake.state()")
+            page.wait_for_timeout(600)
+            turn(quarters("R U2 F' L D2 B'"), 25)
+            page.wait_for_timeout(1700)
+            follow('today')
+            page.get_by_role('button', name='Go on').click()
+        elif part == 'A solve on your own':
+            page.evaluate("fake.cube = Uint8Array.from({ length: 54 }, (_, i) => i); fake.state()")
+            page.wait_for_timeout(600)
+            turn(quarters("R U F'"), 25)
+            page.wait_for_timeout(1700)
+            turn(quarters("F U' R'"), 60)
+            page.get_by_role('button', name='Go on').click()
+        elif page.get_by_role('button', name='Skip').count() or page.locator('.meter').count():
+            # A lesson: skip through it
+            for _ in range(30):
+                if page.locator('.parts').count():
+                    break
+                for name in ('Skip', 'Next', 'Go on'):
+                    if page.get_by_role('button', name=name, exact=True).count():
+                        page.get_by_role('button', name=name, exact=True).click()
+                        break
+                else:
+                    page.locator('.options button').first.click()
+                page.wait_for_timeout(120)
+        else:
+            for _ in range(3):
+                expect(page.locator('.now')).to_be_visible(timeout=9000)
+                page.wait_for_timeout(100)
+                turn(quarters(' '.join(m.replace('’', "'") for m in line())), 25)
+                expect(page.get_by_role('button', name='What do I look for?')).to_be_visible(timeout=3000)
+                for _ in range(14):
+                    ask('What do I look for?')
+                    ask('Show the moves')
+                    do_shown()
+                    page.wait_for_timeout(950)
+                    if not page.get_by_role('button', name='What do I look for?').count():
+                        break
+        expect(page.locator('.parts')).to_be_visible(timeout=4000)
+    expect(page.get_by_role('heading', name='That is it for today')).to_be_visible()
+    shot('today-done')
+    page.get_by_role('button', name='Done', exact=True).click()
+    expect(page.get_by_text('Today is done')).to_be_visible()
+    step(f"ten minutes: {', '.join(parts)}")
 
     # ---------------------------------------------------------------- cross drill
     page.goto(URL + '#cross-plan')

@@ -130,6 +130,11 @@ nav button[aria-current] { color: var(--ink); background: var(--soft) }
 .unit [data-next] i { background: var(--stage); border-color: var(--grape) }
 .unit .wide { margin-top: 14px }
 
+.page > .today { display: grid; gap: 4px; margin: 20px var(--side) 0; padding: 18px 20px 20px; border-radius: 24px; background: var(--soft) }
+.page > .today > h2 + p { margin: 0 }
+.today button { margin-top: 12px }
+.today .second { background: var(--paper) }
+
 /* ------------------------------------------------------------------ sessions */
 
 .session { height: 100dvh; display: grid; grid-template-rows: auto minmax(190px, 1fr) auto; background: var(--stage); overflow: hidden }
@@ -150,6 +155,7 @@ nav button[aria-current] { color: var(--ink); background: var(--soft) }
 .foot { display: flex; flex-wrap: wrap; gap: 10px; align-items: center }
 .foot > .primary { flex: 1 1 auto }
 .foot > .second { flex: 0 1 auto }
+.foot > .wide { flex: 1 0 100% }
 .quiet { justify-content: center; gap: 4px 22px; color: var(--mute); font-size: 15px }
 .quiet button { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; font-weight: 500 }
 .quiet button:disabled { opacity: .45 }
@@ -188,6 +194,17 @@ nav button[aria-current] { color: var(--ink); background: var(--soft) }
 .step .about p { margin-top: 3px; font-size: 15px; line-height: 1.45; color: var(--mute) }
 .undo { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; font-weight: 500; color: var(--bad) }
 .undo b { display: grid; place-items: center; min-width: 34px; height: 34px; padding: 0 7px; border-radius: 10px; background: var(--bad); color: var(--paper); font-size: 17px }
+
+.parts li { display: flex; align-items: center; gap: 14px; min-height: 58px; padding: 8px 0; border-bottom: 1px solid var(--line) }
+.parts li:last-child { border: 0 }
+.parts span { flex: 1; color: var(--mute); font-size: 15px; line-height: 1.35 }
+.parts b { display: block; color: var(--ink); font-size: 17px }
+.parts i { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 9px; border: 2px solid var(--line) }
+.parts svg { width: 17px; height: 17px; color: var(--on-ink); stroke-width: 3 }
+.parts [data-state='done'] i { background: var(--ink); border-color: var(--ink) }
+.parts [data-state='now'] i { background: var(--stage); border-color: var(--grape) }
+.facts li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 14px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 15px; color: var(--mute) }
+.facts b { font-size: 17px; color: var(--ink) }
 .outcome { min-height: 1.5em; margin: -6px auto; font-weight: 600; text-align: center }
 .outcome[data-good] { color: var(--good) }
 
@@ -362,6 +379,8 @@ input:not([type]), textarea { width: 100%; padding: 13px 14px; border-radius: 13
 .code { display: inline-flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; padding: 6px 10px; border-radius: 10px; background: var(--soft); font-size: 14px; font-weight: 600; color: var(--grape); text-align: left }
 .code code { font: 500 14px/1.4 ui-monospace, monospace; color: var(--ink); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text }
 .problem { color: var(--bad); font-weight: 500 }
+.choice { padding: 12px 0; border-bottom: 1px solid var(--line) }
+.choice .chips { margin: 8px 0 0; padding: 0; overflow: visible; flex-wrap: wrap }
 .switches { margin-top: 18px; border-top: 1px solid var(--line) }
 .switch { display: flex; align-items: center; justify-content: space-between; min-height: 52px; border-bottom: 1px solid var(--line) }
 .switch input { appearance: none; width: 48px; height: 29px; border-radius: 10px; background: var(--line); position: relative; cursor: pointer; transition: background .15s }
@@ -372,6 +391,7 @@ input:not([type]), textarea { width: 100%; padding: 13px 14px; border-radius: 13
 .tech pre { max-height: 220px; overflow: auto; padding: 12px; border-radius: 12px; background: var(--soft); font: 12px/1.5 ui-monospace, monospace; user-select: text; -webkit-user-select: text }
 
 @media (max-width: 385px) {
+  .top h1 { font-size: 25px }
   .move { min-width: 34px; height: 40px; font-size: 18px; border-radius: 11px; padding: 0 3px }
   .strip { gap: 8px }
   .strip[data-long] .move { min-width: 34px }
@@ -392,6 +412,9 @@ input:not([type]), textarea { width: 100%; padding: 13px 14px; border-radius: 13
   .drills ul { display: grid; grid-template-columns: 1fr 1fr }
   .solve-hub { grid-template-columns: 1fr 1fr }
   .big.first { grid-row: span 2 }
+  .big:last-child { grid-column: 1 / -1; min-height: 120px }
+  .page > .today { margin-inline: var(--side); grid-template-columns: 1fr auto; align-items: center; column-gap: 24px }
+  .today button { margin: 0; grid-area: 1 / 2 / span 2 }
   .sets:not(.slim) { display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px }
   .app[data-tab] { padding-left: 104px }
   .app[data-tab] .view { padding-bottom: 60px }

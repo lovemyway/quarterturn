@@ -22,7 +22,7 @@ const HELD = [YELLOW_UP]
 const inFours = (moves: string[], size = 4) =>
   moves.length <= 8 && moves.length !== 8 ? [moves] : Array.from({ length: Math.ceil(moves.length / size) }, (_, i) => moves.slice(i * size, i * size + size))
 
-export function Lesson({ id }: { id: string }) {
+export function Lesson({ id, onEnd }: { id: string; onEnd?: () => void }) {
   const lesson = lessonById.get(id) ?? LESSONS[0]
   const [at, setAt] = useState(0)
   const step = lesson.steps[at]
@@ -37,9 +37,9 @@ export function Lesson({ id }: { id: string }) {
   }, [last, lesson])
 
   return (
-    <Session title={lesson.title} progress={at / lesson.steps.length} back="learn"
+    <Session title={lesson.title} progress={at / lesson.steps.length} back="learn" talks={step?.type === 'do'}
       over={!last && <p className="tally">{holdText(YELLOW_UP)}</p>}>
-      {last ? <End lesson={lesson} /> : (
+      {last ? <End lesson={lesson} onEnd={onEnd} /> : (
         <>
           {step.type === 'read' && <Read key={at} step={step} onNext={forward} />}
           {step.type === 'do' && <Do key={at} step={step} onNext={forward} />}
@@ -179,9 +179,9 @@ function Pick({ step, onNext }: { step: Extract<Step, { type: 'pick' }>; onNext:
   )
 }
 
-function End({ lesson }: { lesson: LessonData }) {
+function End({ lesson, onEnd }: { lesson: LessonData; onEnd?: () => void }) {
   const next = LESSONS[LESSONS.indexOf(lesson) + 1]
-  const onward = useCallback(() => (next ? go(`lesson-${next.id}`, true) : leave('learn')), [next])
+  const onward = useCallback(() => onEnd ? onEnd() : (next ? go(`lesson-${next.id}`, true) : leave('learn')), [next, onEnd])
   useEffect(() => {
     const scene = cubeScene()
     scene?.focus()
@@ -197,8 +197,8 @@ function End({ lesson }: { lesson: LessonData }) {
           ? 'Its algorithm is now in your reviews. It comes back just before you would forget it.'
           : next ? `Next: ${next.title}.` : 'That was the last one.'}
       </p>
-      <Next onNext={onward} label={next ? `Go on to ${next.title}` : 'Back to the course'} />
-      <div className="foot quiet"><button type="button" onClick={() => leave('learn')}>Back to the course</button></div>
+      <Next onNext={onward} label={onEnd ? 'Go on' : next ? `Go on to ${next.title}` : 'Back to the course'} />
+      {!onEnd && <div className="foot quiet"><button type="button" onClick={() => leave('learn')}>Back to the course</button></div>}
     </div>
   )
 }

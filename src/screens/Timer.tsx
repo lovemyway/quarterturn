@@ -44,7 +44,7 @@ function SmartTimer({ linked }: { linked: boolean }) {
   }, [])
 
   return (
-    <Session title={{ mix: 'Mix the cube', look: 'Ready', solve: 'Solving', done: 'Solved' }[phase]} back="solve" gyro={phase !== 'mix'}>
+    <Session title={{ mix: 'Mix the cube', look: 'Ready', solve: 'Solving', done: 'Solved' }[phase]} back="solve" gyro={phase !== 'mix'} talks={phase === 'mix'}>
       {phase === 'mix' && <Mix key={n} moves={moves} onReady={() => setPhase('look')} />}
       {(phase === 'look' || phase === 'solve') && (
         <Run scramble={moves} linked={linked} onStart={() => setPhase('solve')} onDone={(s) => { setResult(s); setPhase('done') }} onGiveUp={again} />

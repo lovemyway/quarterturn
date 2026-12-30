@@ -32,17 +32,20 @@ interface Props {
   parts: Move[][]
   perform: Performance
   visible?: (index: number, part: number) => boolean
+  /** Said below the first move, before anything is turned */
+  first?: string
 }
 
-export function Now({ parts, perform, visible }: Props) {
+export function Now({ parts, perform, visible, first }: Props) {
   const { tile, text, note, kind } = card(perform)
+  const below = perform.phase === 'ready' && kind === undefined && first ? first : note
   return (
     <div className="now-box">
       <div className="now" data-kind={kind}>
         <b aria-hidden>{tile ? pretty(tile) : <Check />}</b>
         <p role="status">
           <strong>{text}</strong>
-          {note && <span>{note}</span>}
+          {below && <span>{below}</span>}
         </p>
       </div>
       {parts.flat().length > 1 && <Strip small parts={parts} at={perform.at} spin={perform.spin.length} slipped={perform.undo.length > 0} visible={visible} />}
