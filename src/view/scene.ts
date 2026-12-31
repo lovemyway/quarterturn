@@ -8,8 +8,9 @@ import {
   type BufferGeometry,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import { amount, base, FACES, solved, STICKERS, turn, TURNS, type Cube, type Face, type Move } from '../cube/moves'
+import { amount, base, FACES, solved, STICKERS, turn, TURNS, write, type Cube, type Face, type Move } from '../cube/moves'
 import { around, circle, ribbon } from './ribbon'
+import { grip, named, pull, type Grip } from './swipe'
 
 /** Real colours of the cube, by its own faces */
 export const PAINT: Record<Face, string> = {
@@ -55,6 +56,29 @@ export interface Look {
   veil: string
   mist: string
 }
+
+/** Without a real cube the picture takes its place: fingers turn its layers */
+export interface Touch {
+  turn(move: Move): void
+  /** The whole cube was turned around. Without this it swings back. */
+  spin?(move: Move): void
+  /** Slices in the middle may be turned as well */
+  slices?: boolean
+}
+
+/** A layer that follows a finger, or is on its way back */
+interface Held {
+  axis: 0 | 1 | 2
+  layer: -1 | 0 | 1
+  perPixel: readonly [number, number]
+  angle: number
+  /** Where it was in the last moments: [time, angle] */
+  trail: [number, number][]
+  /** Let go: swings back */
+  free: boolean
+}
+
+const QUARTER = Math.PI / 2
 
 /** How far a push goes, in radians: once, or twice in a row. Any further and the arrow swings out of sight. */
 const PUSH = [0.38, 0.22]
@@ -121,6 +145,9 @@ export class CubeScene {
   private look = { ...REST }
   private drag: { x: number; y: number; yaw: number; pitch: number } | null = null
   private orientation: Quaternion | null = null
+  touch: Touch | null = null
+  private finger: { id: number; x: number; y: number; at: number; grip: Grip } | null = null
+  private held: Held | null = null
   private readonly observer: ResizeObserver
   private last = 0
 
@@ -265,11 +292,24 @@ export class CubeScene {
     })
   }
 
+  /** Show turns that are still waiting right away */
+  private finish() {
+    while (this.queue.length > 0) {
+      const { move, done } = this.queue.shift()!
+      this.cube = turn(this.cube, move)
+      done?.()
+    }
+    this.started = 0
+    this.settle()
+    this.repaint()
+  }
+
   /** Drop turns that are still waiting */
   clear() {
     const waiting = this.queue
     this.queue = []
     this.started = 0
+    this.held = null
     this.settle()
     if (this.cue) this.cue.since = 0
     waiting.forEach((q) => q.done?.())
@@ -405,10 +445,28 @@ export class CubeScene {
       this.body.quaternion.slerp(target, 1 - Math.exp(-dt / 45))
       busy = true
     }
-    if (this.cue && this.queue.length === 0 && this.canvas.isConnected) busy = this.point(this.cue, now) || busy
+    if (this.held && this.queue.length === 0) busy = this.follow(this.held, dt) || busy
+    else if (this.cue && this.queue.length === 0 && this.canvas.isConnected) busy = this.point(this.cue, now) || busy
     this.draw()
     if (busy || this.queue.length > 0) this.wake()
     else this.last = 0
+  }
+
+  /** The layer goes where the finger is, or back when that let go. Whether it is still moving. */
+  private follow(held: Held, dt: number): boolean {
+    if (held.free) held.angle *= Math.exp(-dt / 55)
+    const q = this.bend(held.axis, [held.layer], held.angle)
+    this.pushed = 0
+    // The arrow lies on its layer and goes with it
+    const { cue } = this
+    if (cue) this.arrow.quaternion.copy(cue.axis === held.axis && cue.layers.join() === String(held.layer) ? q : IDENTITY)
+    if (held.free && Math.abs(held.angle) < 0.01) {
+      this.held = null
+      this.settle()
+      if (cue) cue.since = 0
+      return true
+    }
+    return held.free
   }
 
   /** One moment of the cue. Whether it is still moving. */
@@ -435,9 +493,11 @@ export class CubeScene {
     const { axis, layers, sign } = TURNS[base(job.move)]
     if (!this.started) {
       this.started = now
-      // Go on from where the push has brought this layer; any other layer snaps back
+      // Go on from where a finger or the push has brought this layer; any other layer snaps back
+      const by = this.held && this.held.axis === axis && layers.join() === String(this.held.layer) ? this.held.angle : null
       const same = this.cue?.axis === axis && this.cue.layers.join() === layers.join()
-      const from = same ? this.pushed : 0
+      const from = by ?? (same ? this.pushed : 0)
+      this.held = null
       this.settle()
       this.pushed = from
       this.arrow.visible = false
@@ -466,14 +526,46 @@ export class CubeScene {
     this.renderer.render(this.scene, this.camera)
   }
 
-  // -------------------------------------------------------------- looking around
+  // -------------------------------------------------------------- fingers
+
+  /** Where on the cube a pointer is. Null beside it. */
+  private gripAt(e: PointerEvent): Grip | null {
+    const { left, top, width, height } = this.canvas.getBoundingClientRect()
+    if (!width || !height) return null
+    this.rig.rotation.set(this.look.pitch, -this.look.yaw, 0, 'XYZ')
+    this.scene.updateMatrixWorld(true)
+    this.camera.updateMatrixWorld()
+    const sight = new Vector3(((e.clientX - left) / width) * 2 - 1, 1 - ((e.clientY - top) / height) * 2, 0.5).unproject(this.camera)
+    const eye = this.body.worldToLocal(this.camera.position.clone())
+    return grip(eye, this.body.worldToLocal(sight).sub(eye).normalize())
+  }
+
+  private readonly onScreen = (p: Vector3): readonly [number, number] => {
+    const { x, y } = this.body.localToWorld(p.clone()).project(this.camera)
+    return [(x * this.canvas.clientWidth) / 2, (-y * this.canvas.clientHeight) / 2]
+  }
 
   private readonly grab = (e: PointerEvent) => {
-    this.canvas.setPointerCapture(e.pointerId)
+    // A second finger does not start anything new
+    if (this.finger || this.drag) return
+    try {
+      this.canvas.setPointerCapture(e.pointerId)
+    } catch {
+      /* works without, as long as the finger stays on the picture */
+    }
+    if (this.touch) {
+      this.finish()
+      const at = this.gripAt(e)
+      if (at) {
+        this.finger = { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp, grip: at }
+        return
+      }
+    }
     this.drag = { x: e.clientX, y: e.clientY, yaw: this.look.yaw, pitch: this.look.pitch }
   }
 
   private readonly pull = (e: PointerEvent) => {
+    if (this.finger) return this.swipe(e)
     if (!this.drag) return
     const size = Math.max(200, this.canvas.clientHeight)
     this.look.yaw = this.drag.yaw - ((e.clientX - this.drag.x) / size) * 3.6
@@ -481,8 +573,54 @@ export class CubeScene {
     this.wake()
   }
 
-  private readonly release = () => {
+  private swipe(e: PointerEvent) {
+    const finger = this.finger!
+    if (e.pointerId !== finger.id) return
+    const by = [e.clientX - finger.x, e.clientY - finger.y] as const
+    let { held } = this
+    if (!held || held.free) {
+      if (Math.hypot(...by) < 7) return
+      this.settle()
+      held = this.held = { ...pull(finger.grip, by, this.onScreen), angle: 0, trail: [[finger.at, 0]], free: false }
+    }
+    const raw = by[0] * held.perPixel[0] + by[1] * held.perPixel[1]
+    // A layer that may not turn gives a little, so that it does not seem broken
+    const most = held.layer === 0 && !this.touch?.slices ? 0.12 : QUARTER
+    const angle = most === QUARTER ? Math.max(-most, Math.min(most, raw)) : most * Math.tanh(raw / 0.6)
+    held.angle = angle
+    held.trail = [...held.trail.filter(([t]) => e.timeStamp - t < 110), [e.timeStamp, angle]]
+    this.wake()
+  }
+
+  private readonly release = (e: PointerEvent) => {
+    const { finger, held, drag } = this
+    if (finger) {
+      if (e.pointerId !== finger.id) return
+      this.finger = null
+      if (!held) return
+      const may = held.layer !== 0 || this.touch?.slices
+      // Far enough, or a quick flick in the same direction
+      const [first] = held.trail.filter(([t]) => e.timeStamp - t < 110)
+      // Touches can arrive in bunches, so no shorter time than this is trusted
+      const speed = first ? ((held.angle - first[1]) / Math.max(40, e.timeStamp - first[0])) * Math.sign(held.angle) : 0
+      const goes = e.type === 'pointerup' && may && (Math.abs(held.angle) > 0.35 || (speed > 0.0012 && Math.abs(held.angle) > 0.1))
+      if (goes) this.touch?.turn(named(held.axis, held.layer, held.angle > 0))
+      // Nobody took the turn
+      if (this.queue.length === 0) held.free = true
+      return this.wake()
+    }
+    if (!drag) return
     this.drag = null
+    const far = (REST.yaw - this.look.yaw) / QUARTER
+    const quarters = Math.sign(far) * Math.floor(Math.abs(far) + 0.65)
+    if (this.touch?.spin && quarters % 4 !== 0 && e.type === 'pointerup') {
+      // To the right is y’. The picture stays as it is: what was turned by looking is now turned for real.
+      const move = write('y', -quarters)
+      this.cube = turn(this.cube, move)
+      this.look.yaw += quarters * QUARTER
+      this.repaint()
+      this.touch.spin(move)
+    }
     this.wake()
   }
 }

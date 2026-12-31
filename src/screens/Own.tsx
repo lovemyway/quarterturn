@@ -1,8 +1,7 @@
 /** A whole solve without anyone telling you what to do, unless you ask */
 import { useCallback, useEffect, useState } from 'react'
 import { YELLOW_UP } from '../cube/hold'
-import { apply, isSolved, solved } from '../cube/moves'
-import { scramble } from '../cube/scramble'
+import { isSolved, solved } from '../cube/moves'
 import { clockText } from '../cube/splits'
 import type { StepId } from '../cube/steps'
 import { useLink } from '../bluetooth/link'
@@ -10,6 +9,7 @@ import { STEP } from '../data/steps'
 import { go, leave } from '../route'
 import { live } from '../store/live'
 import { sound } from '../sound'
+import { mixOnScreen } from '../view/hands'
 import { cubeScene } from '../view/scene'
 import { Session } from '../view/ui'
 import { Quiet, type Outcome } from './Quiet'
@@ -49,7 +49,7 @@ function Rest({ outcome, onMixed, onEnd }: { outcome: Outcome | null; onMixed: (
   const helped = Object.entries(outcome?.help ?? {}).filter(([, h]) => h > 0) as [StepId, number][]
   // The first one that needed most
   const weak = helped.reduce<[StepId, number] | null>((a, b) => (a && a[1] >= b[1] ? a : b), null)?.[0]
-  const mix = () => live.jump(apply(solved(), scramble()))
+  const mix = () => void mixOnScreen()
   return (
     <Session title="On your own" back="solve">
       <div className="step">

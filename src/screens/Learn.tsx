@@ -1,40 +1,27 @@
 import { Check, ChevronRight } from 'lucide-react'
 import { LESSONS, UNITS } from '../data/lessons'
 import { useProgress } from '../store/progress'
-import { useLink } from '../bluetooth/link'
 import { go } from '../route'
 import { Page, plural } from '../view/ui'
 import { TodayCard } from './Today'
 import { CubeView } from '../view/CubeView'
-import { useEffect } from 'react'
-import { cubeScene } from '../view/scene'
-import { solved } from '../cube/moves'
-import { seenFrom, toView, YELLOW_UP } from '../cube/hold'
-import { live } from '../store/live'
+import { useHands } from '../view/hands'
+import { Fingers, useSwipeTip } from '../view/Pad'
 
 export function Learn() {
   const done = useProgress((s) => s.lessons)
   const due = useProgress((s) => Object.values(s.cards).filter((c) => c.reps > 0 && c.due <= Date.now()).length)
-  const linked = useLink((s) => s.status === 'on')
   const next = LESSONS.find((l) => !done[l.id])
   const started = Object.keys(done).length > 0
 
-  // Your own cube, live, on the first screen
-  useEffect(() => {
-    const scene = cubeScene()
-    const draw = () => scene?.show(linked ? seenFrom(live.cube, YELLOW_UP) : solved())
-    draw()
-    const stops = [
-      live.onTurn(({ move }) => void scene?.turn(toView(YELLOW_UP, move), 110)),
-      live.onJump(draw),
-    ]
-    return () => stops.forEach((stop) => stop())
-  }, [linked])
+  // Your own cube, live, on the first screen. Without one there is something to play with.
+  const hands = useHands()
+  const tip = useSwipeTip()
 
   return (
     <Page title="Quarterturn">
       <section className="hero">
-        <div className="hero-cube"><CubeView gyro /></div>
+        <div className="hero-cube"><CubeView gyro /><Fingers onPress={hands.press} onSpin={hands.spin} />{tip && <p>Swipe a layer to turn it</p>}</div>
         <div>
           <h2>{next ? next.title : 'The course is done'}</h2>
           <p>{next ? next.about : 'Keep your algorithms fresh and time your solves.'}</p>

@@ -3,14 +3,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { next as advise, outline, type Step } from '../cube/coach'
 import { seenFrom, stickerIds, YELLOW_UP, type Hold } from '../cube/hold'
 import { report, shortcuts } from '../cube/tracker'
-import { apply, isSolved, parse, solved, type Cube } from '../cube/moves'
+import { isSolved, parse, solved, type Cube } from '../cube/moves'
 import { level } from '../cube/schedule'
-import { scramble } from '../cube/scramble'
 import { BY_ID } from '../data/algs'
 import { live } from '../store/live'
 import { progress } from '../store/progress'
 import { useLink } from '../bluetooth/link'
 import { usePerform } from '../view/perform'
+import { mixOnScreen } from '../view/hands'
 import { cubeScene } from '../view/scene'
 import { Pad } from '../view/Pad'
 import { Strip } from '../view/Strip'
@@ -166,7 +166,7 @@ function Finished({ linked, started, onScramble, onEnd }: { linked: boolean; sta
         </p>
         <div className="foot">
           {!linked && !(onEnd && started) && (
-            <button type="button" className="primary" onClick={() => { live.jump(apply(solved(), scramble())); onScramble() }}>Mix it up</button>
+            <button type="button" className="primary" onClick={() => void mixOnScreen()}>Mix it up</button>
           )}
           {onEnd && started
             ? <button type="button" className="primary" onClick={onEnd}>Go on</button>

@@ -84,6 +84,7 @@ export function usePerform(task: Task, onDone: (finish: Finish) => void): Perfor
   const behind = useRef<Move[]>([])
 
   const said = useRef('')
+  const finished = useRef(false)
 
   const point = useCallback((tracker: Tracker) => {
     const next = behind.current[0] ?? tracker.next
@@ -131,6 +132,14 @@ export function usePerform(task: Task, onDone: (finish: Finish) => void): Perfor
     }
 
     const watch = (best: Tracker, spin: Move[]) => {
+      if (useLink.getState().status !== 'on') {
+        // The cube on screen turns around by itself. The words stay just long enough to be read.
+        spin.forEach((m) => void scene?.turn(m, 560))
+        displayed = [...displayed, ...spin]
+        behind.current = []
+        const timer = setTimeout(() => setState((old) => ({ ...old, spin: [] })), 1100)
+        return () => clearTimeout(timer)
+      }
       const before = tiltNow()
       const hold = holdAfter(best.hold, invert(spin))
       const follow = (noticed: boolean) => {
@@ -139,9 +148,7 @@ export function usePerform(task: Task, onDone: (finish: Finish) => void): Perfor
         displayed = [...displayed, ...spin]
         behind.current = []
         if (noticed) sound.step()
-        // The cube on screen has just done it. A real one may still have to.
-        const done = noticed || useLink.getState().status !== 'on'
-        setState((old) => ({ ...old, spin: done ? [] : old.spin, hold: old.to }))
+        setState((old) => ({ ...old, spin: noticed ? [] : old.spin, hold: old.to }))
         point(best)
       }
       const timer = setTimeout(() => follow(false), before ? WAIT.feeling : WAIT.blind)
@@ -154,6 +161,7 @@ export function usePerform(task: Task, onDone: (finish: Finish) => void): Perfor
     }
 
     current.current = paths.best
+    finished.current = false
     said.current = ''
     if (task.start) scene?.show(start)
     scene?.focus(task.dim, task.mark)
@@ -169,7 +177,7 @@ export function usePerform(task: Task, onDone: (finish: Finish) => void): Perfor
       current.current = best
 
       // Someone may know another algorithm for this case. Fine, as long as it gets there.
-      over = best.done || (task.goal !== undefined && reached(task.goal, apply(start, best.shown)))
+      over = finished.current = best.done || (task.goal !== undefined && reached(task.goal, apply(start, best.shown)))
       draw(best, 110)
       if (outcome === 'slip') sound.slip()
       else if (!over && (outcome === 'step' || outcome === 'back')) sound.step()
@@ -207,7 +215,8 @@ export function usePerform(task: Task, onDone: (finish: Finish) => void): Perfor
   }, [task.arrow, voice, point])
 
   const press = useCallback((move: Move) => {
-    if (move && current.current) for (const m of current.current.press(move)) live.turn(m)
+    // What is done is done: the next task starts from there
+    if (move && current.current && !finished.current) for (const m of current.current.press(move)) live.turn(m)
   }, [])
   const restart = useCallback(() => setRound((r) => r + 1), [])
 

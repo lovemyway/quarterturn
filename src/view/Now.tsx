@@ -2,6 +2,8 @@
 import { Check } from 'lucide-react'
 import { isRotation, type Move } from '../cube/moves'
 import { describe, pretty } from '../data/words'
+import { useLink } from '../bluetooth/link'
+import { useSwipeTip } from './Pad'
 import type { Performance } from './perform'
 import { Strip } from './Strip'
 import { spinText } from './ui'
@@ -38,11 +40,16 @@ interface Props {
 
 export function Now({ parts, perform, visible, first }: Props) {
   const { tile, text, note, kind } = card(perform)
-  const below = perform.phase === 'ready' && kind === undefined && first ? first : note
+  const linked = useLink((s) => s.status === 'on')
+  const tip = useSwipeTip()
+  const fresh = perform.phase === 'ready' && kind === undefined
+  const below = fresh && first ? first : note ?? (fresh ? tip : undefined)
   return (
     <div className="now-box">
       <div className="now" data-kind={kind}>
-        <b aria-hidden>{tile ? pretty(tile) : <Check />}</b>
+        {tile && !linked && perform.next
+          ? <button type="button" aria-label={`Do ${pretty(tile)}`} onClick={() => perform.press(perform.next!)}>{pretty(tile)}</button>
+          : <b aria-hidden>{tile ? pretty(tile) : <Check />}</b>}
         <p role="status">
           <strong>{text}</strong>
           {below && <span>{below}</span>}

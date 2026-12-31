@@ -114,6 +114,7 @@ nav button[aria-current] { color: var(--ink); background: var(--soft) }
 
 .hero { background: var(--stage); margin-top: 0 !important; padding-bottom: 24px }
 .hero-cube { position: relative; height: min(40dvh, 330px); margin-inline: calc(-1 * var(--side)) }
+.hero .hero-cube > p { position: absolute; inset: auto 0 0; margin: 0; max-width: none; text-align: center; font-size: 15px; font-weight: 500; pointer-events: none }
 .hero h2 { font-size: 32px; font-weight: 700 }
 .hero p { font-size: 17px; margin: 6px 0 16px }
 .hero .second { background: var(--paper) }
@@ -181,10 +182,12 @@ nav button[aria-current] { color: var(--ink); background: var(--soft) }
 /* The tile has the colour of the arrow on the cube: they say the same thing */
 .now-box { display: grid; gap: 12px }
 .now { display: flex; align-items: center; gap: 16px; min-height: 80px }
-.now > b { flex: none; display: grid; place-items: center; min-width: 74px; height: 74px; border-radius: 21px; background: var(--arrow); color: #fff; font-size: 36px; font-weight: 700; line-height: 1 }
+.now > :is(b, button) { flex: none; display: grid; place-items: center; min-width: 74px; height: 74px; border-radius: 21px; background: var(--arrow); color: #fff; font-size: 36px; font-weight: 700; line-height: 1 }
 .now > b svg { width: 34px; height: 34px; stroke-width: 3 }
-.now[data-kind='whole'] > b { border-radius: 50% }
-.now[data-kind='back'] > b { background: var(--arrow-back) }
+.now > button { transition: transform .1s }
+.now > button:active { transform: scale(.94) }
+.now[data-kind='whole'] > :is(b, button) { border-radius: 50% }
+.now[data-kind='back'] > :is(b, button) { background: var(--arrow-back) }
 .now[data-kind='done'] > b { background: var(--good); color: var(--paper) }
 .now strong { display: block; font-size: 24px; font-weight: 700; line-height: 1.15; text-wrap: balance }
 .now span { display: block; margin-top: 3px; font-size: 15px; line-height: 1.35; color: var(--mute) }
@@ -379,6 +382,10 @@ input:not([type]), textarea { width: 100%; padding: 13px 14px; border-radius: 13
 .code { display: inline-flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; padding: 6px 10px; border-radius: 10px; background: var(--soft); font-size: 14px; font-weight: 600; color: var(--grape); text-align: left }
 .code code { font: 500 14px/1.4 ui-monospace, monospace; color: var(--ink); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text }
 .problem { color: var(--bad); font-weight: 500 }
+.tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px }
+.tools button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 8px; font-size: 16px }
+.tools svg { width: 19px; height: 19px }
+.tools button:disabled { opacity: .45 }
 .choice { padding: 12px 0; border-bottom: 1px solid var(--line) }
 .choice .chips { margin: 8px 0 0; padding: 0; overflow: visible; flex-wrap: wrap }
 .switches { margin-top: 18px; border-top: 1px solid var(--line) }
@@ -412,7 +419,7 @@ input:not([type]), textarea { width: 100%; padding: 13px 14px; border-radius: 13
   .drills ul { display: grid; grid-template-columns: 1fr 1fr }
   .solve-hub { grid-template-columns: 1fr 1fr }
   .big.first { grid-row: span 2 }
-  .big:last-child { grid-column: 1 / -1; min-height: 120px }
+  .big:last-child:nth-child(4) { grid-column: 1 / -1; min-height: 120px }
   .page > .today { margin-inline: var(--side); grid-template-columns: 1fr auto; align-items: center; column-gap: 24px }
   .today button { margin: 0; grid-area: 1 / 2 / span 2 }
   .sets:not(.slim) { display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px }

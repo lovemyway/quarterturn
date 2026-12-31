@@ -10,6 +10,7 @@ import { progress, useProgress, type Solve } from '../store/progress'
 import { alignGyro } from '../view/CubeView'
 import { useLink } from '../bluetooth/link'
 import { CaseArt } from '../view/CaseArt'
+import { mixOnScreen, useHands } from '../view/hands'
 import { cubeScene } from '../view/scene'
 import { usePerform } from '../view/perform'
 import { Pad } from '../view/Pad'
@@ -45,7 +46,7 @@ function SmartTimer({ linked }: { linked: boolean }) {
 
   return (
     <Session title={{ mix: 'Mix the cube', look: 'Ready', solve: 'Solving', done: 'Solved' }[phase]} back="solve" gyro={phase !== 'mix'} talks={phase === 'mix'}>
-      {phase === 'mix' && <Mix key={n} moves={moves} onReady={() => setPhase('look')} />}
+      {phase === 'mix' && (linked ? <Mix key={n} moves={moves} onReady={() => setPhase('look')} /> : <Mixing key={n} moves={moves} onReady={() => setPhase('look')} />)}
       {(phase === 'look' || phase === 'solve') && (
         <Run scramble={moves} linked={linked} onStart={() => setPhase('solve')} onDone={(s) => { setResult(s); setPhase('done') }} onGiveUp={again} />
       )}
@@ -73,6 +74,16 @@ function Mix({ moves, onReady }: { moves: Move[]; onReady: () => void }) {
   )
 }
 
+/** The cube on screen needs no hands for that */
+export function Mixing({ moves, onReady }: { moves: Move[]; onReady: () => void }) {
+  useEffect(() => {
+    let wanted = true
+    void mixOnScreen(moves).then(() => wanted && onReady())
+    return () => void (wanted = false)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- once
+  return <div className="step"><h2>Mixing</h2></div>
+}
+
 function useMixed() {
   const [mixed, set] = useState(() => !isSolved(live.cube))
   useEffect(() => {
@@ -92,6 +103,7 @@ interface RunProps {
 }
 
 function Run({ scramble: moves, linked, onStart, onDone, onGiveUp }: RunProps) {
+  const hands = useHands(YELLOW_UP, true, 90)
   const face = useRef<HTMLParagraphElement>(null)
   const callbacks = useRef({ onStart, onDone })
   callbacks.current = { onStart, onDone }
@@ -102,7 +114,7 @@ function Run({ scramble: moves, linked, onStart, onDone, onGiveUp }: RunProps) {
     const turns: LiveTurn[] = []
     let began = 0
     let frame = 0
-    scene?.show(seenFrom(start, YELLOW_UP))
+    scene?.focus()
     alignGyro()
 
     const run = () => {
@@ -110,7 +122,6 @@ function Run({ scramble: moves, linked, onStart, onDone, onGiveUp }: RunProps) {
       frame = requestAnimationFrame(run)
     }
     const stop = live.onTurn((turn) => {
-      void scene?.turn(toView(YELLOW_UP, turn.move), 90)
       if (turns.length === 0) {
         began = performance.now()
         run()
@@ -136,15 +147,14 @@ function Run({ scramble: moves, linked, onStart, onDone, onGiveUp }: RunProps) {
     }
   }, [moves])
 
-  const press = useCallback((move: Move) => {
-    if (/^[URFDLB]/.test(move)) live.turn(toView(YELLOW_UP, move))
-  }, [])
-
   return (
     <div className="step">
       <p className="clock" ref={face}>0.00</p>
-      <p>Look as long as you want. The clock starts with your first turn and stops when the cube is solved.</p>
-      {!linked && <Pad onPress={press} />}
+      <p>
+        Look as long as you want. The clock starts with your first turn and stops when the cube is solved.
+        {!linked && ' Swipe the layers, and drag beside the cube to turn it around.'}
+      </p>
+      <Pad onPress={hands.press} onSpin={hands.spin} />
       <div className="foot quiet"><button type="button" onClick={onGiveUp}>Stop and mix again</button></div>
     </div>
   )
@@ -314,9 +324,9 @@ function HandTimer({ onScreen }: { onScreen: () => void }) {
         {phase === 'mix' && (
           <div className="foot quiet">
             <button type="button" onClick={() => setMoves(scramble())}>Another scramble</button>
-            <button type="button" onClick={onScreen}>Solve on screen</button>
           </div>
         )}
+        {phase === 'mix' && <button type="button" className="second" onClick={onScreen}>No cube at hand? Solve on screen</button>}
       </div>
     </Session>
   )

@@ -1,7 +1,7 @@
 /** A coach that says nothing until asked. It watches the cube and helps in three steps: where you are, what to look for, the moves. */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { headway, next as advise, outline, stageOf, type Step } from '../cube/coach'
-import { seenFrom, stickerIds, toCore, toView, YELLOW_UP, type Hold } from '../cube/hold'
+import { between, seenFrom, stickerIds, toView, YELLOW_UP, type Hold } from '../cube/hold'
 import { invert, isSolved, simplify, type Cube, type Move } from '../cube/moves'
 import { past, seated, stepOf, type StepId } from '../cube/steps'
 import { BEGINNER } from '../cube/toolbox'
@@ -10,6 +10,8 @@ import { about } from '../data/steps'
 import { live } from '../store/live'
 import { progress } from '../store/progress'
 import { sound } from '../sound'
+import { useLink } from '../bluetooth/link'
+import { useHands } from '../view/hands'
 import { cubeScene } from '../view/scene'
 import { usePerform } from '../view/perform'
 import { Now } from '../view/Now'
@@ -29,6 +31,8 @@ export interface Outcome {
 interface Plan {
   n: number
   core: Cube
+  /** The hold in which the step is told */
+  hold: Hold
   step: Step
   /** Turns of the top since then, to take back first */
   back: Move[]
@@ -54,6 +58,7 @@ interface Props {
 export function Quiet({ title, back, until, tally, onDone, foot }: Props) {
   const [box] = useState(() => (until ? BEGINNER : currentBox()))
   const least: Level = until ? 1 : 0
+  const linked = useLink((s) => s.status === 'on')
   /** How the cube is held, as far as anyone can tell */
   const [view, setView] = useState<Hold>(YELLOW_UP)
   const [level, setLevel] = useState<Level>(least)
@@ -68,8 +73,8 @@ export function Quiet({ title, back, until, tally, onDone, foot }: Props) {
   const good = useRef({ core: live.cube, score: headway(live.cube, box), since: [] as Move[] })
   const thought = useRef<Move[]>([])
   const help = useRef<Outcome['help']>({})
-  const now = useRef({ mode, onDone })
-  now.current = { mode, onDone }
+  const now = useRef({ mode, onDone, over })
+  now.current = { mode, onDone, over }
 
   /** A new situation: whatever was asked before has been answered */
   const settle = useCallback((hold?: Hold) => {
@@ -132,28 +137,20 @@ export function Quiet({ title, back, until, tally, onDone, foot }: Props) {
   }, [box, until, settle])
 
   // The picture is your cube, for as long as nobody has to follow anything
-  useEffect(() => {
-    if (mode !== 'watch') return
-    const scene = cubeScene()
-    scene?.colours(view)
-    scene?.show(seenFrom(live.cube, view))
-    const stop = live.onTurn(({ move }) => void scene?.turn(toView(view, move), 90))
-    return () => {
-      stop()
-      scene?.colours(YELLOW_UP)
-    }
-  }, [mode, view])
+  const hands = useHands(view, mode === 'watch', 90)
   const pointed = level === 2 && plan ? plan.step.piece : NONE
   useEffect(() => {
-    if (mode === 'watch') cubeScene()?.focus([], pointed.map((id) => stickerIds(view).indexOf(id)))
-  }, [mode, pointed, view])
+    if (mode === 'watch') cubeScene()?.focus([], pointed.map((id) => stickerIds(hands.base).indexOf(id)))
+  }, [mode, pointed, hands.base])
 
-  const makePlan = useCallback((): Plan => {
-    const moved = simplify(thought.current).map((m) => toView(view, m))
-    if (plan && moved.every((m) => m[0] === 'U')) return { ...plan, n: plan.n + 1, core: live.cube, back: invert(moved) }
+  const makePlan = useCallback((afresh = false): Plan => {
+    const moved = plan && simplify(thought.current).map((m) => toView(plan.hold, m))
+    if (!afresh && plan && moved!.every((m) => m[0] === 'U')) return { ...plan, n: plan.n + 1, core: live.cube, back: invert(moved!) }
     thought.current = []
-    return { n: (plan?.n ?? 0) + 1, core: live.cube, step: advise(live.cube, view, box), back: [] }
-  }, [plan, view, box])
+    // Every step is explained with yellow on top
+    const hold = hands.hold[0] === YELLOW_UP[0] ? hands.hold : YELLOW_UP
+    return { n: (plan?.n ?? 0) + 1, core: live.cube, hold, step: advise(live.cube, hold, box), back: [] }
+  }, [plan, hands, box])
 
   const ask = () => {
     // In the middle of an algorithm there is no next step to talk about
@@ -161,18 +158,22 @@ export function Quiet({ title, back, until, tally, onDone, foot }: Props) {
     if (level === 0) return setLevel(1)
     const id = stepOf(live.cube)
     help.current[id] = Math.max(help.current[id] ?? 0, level)
-    setPlan(makePlan())
-    setLevel((level + 1) as Level)
+    const made = makePlan()
+    const show = () => {
+      setPlan(made)
+      setLevel((level + 1) as Level)
+    }
+    // The cube on screen turns to where the moves are told from. Real hands read how to hold it.
+    const around = level === 2 && !linked ? between(hands.hold, seated(made.step, made.hold, made.back).hold) : []
+    if (around.length === 0) return show()
+    around.forEach(hands.press)
+    void (cubeScene()?.idle() ?? Promise.resolve()).then(show)
   }
-
-  const press = useCallback((move: Move) => {
-    if (/^[URFDLB]/.test(move)) live.turn(toCore(view, move))
-  }, [view])
 
   const chapters = useMemo(() => outline(box), [box])
   const at = Math.max(0, chapters.findIndex((c) => c.stages.includes(stage)))
   const [name, goal] = about(level >= 2 && plan ? plan.step.stage : stage)
-  const seat = mode === 'moves' ? seated(plan!.step, view, plan!.back) : null
+  const seat = mode === 'moves' ? seated(plan!.step, plan!.hold, plan!.back) : null
 
   return (
     <Session title={level === 0 ? title : name} back={back} gyro={mode === 'watch'} talks={mode !== 'watch'}
@@ -180,8 +181,9 @@ export function Quiet({ title, back, until, tally, onDone, foot }: Props) {
       over={<p className="tally">{seat ? holdText(seat.hold) : returning ? holdText(view) : tally}</p>}>
       {mode === 'moves' && (
         <Moves key={plan!.n} plan={plan!} hold={seat!.hold} parts={seat!.parts} also={seat!.also}
-          onDone={(hold) => { if (!over) settle(hold) }}
-          onAgain={() => { thought.current = []; setPlan({ n: plan!.n + 1, core: live.cube, step: advise(live.cube, view, box), back: [] }) }} />
+          // After the last move of all this stays until the next screen is there
+          onDone={(hold) => { if (!now.current.over) settle(hold) }}
+          onAgain={() => setPlan(makePlan(true))} />
       )}
       {returning && <Back way={returning} hold={view} onDone={() => setReturning(null)} />}
       {mode === 'watch' && (
@@ -195,7 +197,7 @@ export function Quiet({ title, back, until, tally, onDone, foot }: Props) {
                   : 'In the middle of an algorithm that is normal. If you know where you are, just go on.'}
               </p>
               <div className="foot">
-                <button type="button" className="primary wide" onClick={() => { setReturning({ core: live.cube, moves: lost }); setLost([]) }}>
+                <button type="button" className="primary wide" onClick={() => { setView(hands.hold); setReturning({ core: live.cube, moves: lost }); setLost([]) }}>
                   Take back {plural(lost.length, 'turn')}
                 </button>
                 <button type="button" className="second wide" onClick={() => { settle(); setLevel(1) }}>Help me from here</button>
@@ -212,7 +214,7 @@ export function Quiet({ title, back, until, tally, onDone, foot }: Props) {
               <button type="button" className="second" disabled={over} onClick={ask}>{ASK[level]}</button>
             </>
           )}
-          <Pad onPress={press} />
+          <Pad onPress={over ? ignore : hands.press} onSpin={hands.spin} />
           {foot}
         </div>
       )}
@@ -220,6 +222,7 @@ export function Quiet({ title, back, until, tally, onDone, foot }: Props) {
   )
 }
 const NONE: number[] = []
+const ignore = () => {}
 
 interface MovesProps {
   plan: Plan

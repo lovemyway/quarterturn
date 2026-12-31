@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { BY_ID, SETS } from '../data/algs'
 import { STEPS } from '../cube/steps'
+import { useLink } from '../bluetooth/link'
 import { STEP } from '../data/steps'
 import { useProgress, type StepRecord } from '../store/progress'
 import { ui, useUi } from '../store/ui'
@@ -92,6 +93,7 @@ function when(time: number) {
 
 export function SolveHub() {
   const cross = useProgress((s) => s.cross)
+  const linked = useLink((s) => s.status === 'on')
   const solves = useProgress((s) => s.solves)
   return (
     <Page title="Solve">
@@ -108,6 +110,12 @@ export function SolveHub() {
           <b>Timed solve</b>
           Follow a scramble, then solve. The clock runs by itself and shows where the time went.
         </button>
+        {!linked && (
+          <button type="button" className="big" onClick={() => go('play')}>
+            <b>Play on screen</b>
+            No cube at hand? Swipe the layers of the one in here. Lessons, drills and solves work the same way.
+          </button>
+        )}
         <button type="button" className="big" onClick={() => go('cross-plan')}>
           <b>Plan the cross</b>
           Find the white cross in as few turns as you can and compare with the shortest way. It starts {plural(cross, 'turn')} away and gets harder as you improve.

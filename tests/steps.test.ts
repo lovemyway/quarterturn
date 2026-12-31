@@ -75,7 +75,7 @@ describe('help for hands that hold the cube somehow', () => {
 
   for (const [name, box] of [['beginner', BEGINNER], ['F2L, OLL and PLL', full]] as const) {
     it(`${name}: starts without turning the whole cube, and solves it`, () => {
-      for (let n = 0; n < 40; n++) {
+      for (let n = 0; n < 100; n++) {
         // given
         let cube = apply(solved(), scramble())
         let hold = spins(YELLOW_UP)[n % 4]

@@ -99,7 +99,8 @@ export const ORDER: readonly Progress[] = ['daisy', 'cross', 'corners', 'middle'
 
 /**
  * How far a solve is, as a number that grows with every piece that is finished: ten for every
- * stage. With OLL the top gets yellow first, and which side its pieces are on does not count until then.
+ * stage. With F2L pairs count instead of pieces. With OLL the top gets yellow first, and which side its
+ * pieces are on does not count until then.
  */
 export function headway(core: Cube, box: Toolbox = BEGINNER): number {
   const c = settle(seenFrom(core, YELLOW_UP))
@@ -109,6 +110,10 @@ export function headway(core: Cube, box: Toolbox = BEGINNER): number {
     cross: () => count(c, CROSS),
     corners: () => count(c, CORNERS),
     middle: () => count(c, MIDDLE),
+  }
+  if (has(box, 'f2l') && (stage === 'corners' || stage === 'middle')) {
+    // A corner without its edge may have to come out again
+    return 20 + CORNERS.filter((id, k) => c[id] === id && c[MIDDLE[k]] === MIDDLE[k]).length
   }
   if (has(box, 'oll') && ['top-edges', 'place', 'twist'].includes(stage)) return topYellow(c) ? 75 : 50
   return ORDER.indexOf(stage) * 10 + (pieces[stage]?.() ?? 0)

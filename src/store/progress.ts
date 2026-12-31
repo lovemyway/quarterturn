@@ -47,6 +47,8 @@ export interface Settings {
   sound: boolean
   /** Says the next move, in words to follow with the hands or by its letter */
   voice: 'off' | 'words' | 'letters'
+  /** Has turned a layer of the picture with a finger, so nobody has to explain it any more */
+  swiped: boolean
   /** Milliseconds per quarter turn when the app shows a move */
   pace: number
   arrows: boolean
@@ -95,7 +97,7 @@ interface Actions {
 const EMPTY: Data = {
   cards: {}, lessons: {}, reading: {}, days: {}, solves: [], steps: {}, daily: null, memory: 3, cross: 2,
   settings: {
-    sound: true, voice: 'off', pace: 420, arrows: true, gyro: true,
+    sound: true, voice: 'off', swiped: false, pace: 420, arrows: true, gyro: true,
     method: 'beginner', sets: ['f2l', 'oll2', 'pll2'], direct: false, blind: true,
   },
 }

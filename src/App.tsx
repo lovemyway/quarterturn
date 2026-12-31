@@ -8,6 +8,7 @@ import { CrossPlan } from './screens/CrossPlan'
 import { CubeSheet } from './screens/CubeSheet'
 import { Guided } from './screens/Guided'
 import { Own } from './screens/Own'
+import { Play } from './screens/Play'
 import { StepDrill } from './screens/StepDrill'
 import { Today } from './screens/Today'
 import { Learn } from './screens/Learn'
@@ -36,6 +37,7 @@ const PLAIN: Record<string, () => ReactNode> = {
   review: () => <Review />,
   guided: () => <Guided />,
   own: () => <Own />,
+  play: () => <Play />,
   today: () => <Today />,
   timer: () => <Timer />,
   'cross-plan': () => <CrossPlan />,
