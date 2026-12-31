@@ -1,5 +1,5 @@
 """Plays the built app without a cube: swipes, drags and taps. Usage: python3 e2e/touch.py [url]"""
-import io, os, re, sys
+import io, os, re, sys, time
 from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright, expect
 
@@ -93,6 +93,47 @@ with sync_playwright() as p:
         while page.get_by_role('button', name='Next', exact=True).count():
             page.get_by_role('button', name='Next', exact=True).click()
         page.get_by_role('button', name='Done').click()
+    # Slow enough to follow: every turn is announced, takes its time, and stays when it is done
+    button = lambda name: page.get_by_role('button', name=name, exact=True)
+    page.get_by_role('button', name='White corners', exact=True).click()
+    button('White on top').click()
+    button('Next').click()
+    count = lambda: page.locator('.turns [data-state=past]').count()
+    began = time.time()
+    seen = []
+    while not button('Play again').count():
+        if len(seen) < count():
+            seen.append(round(time.time() - began, 1))
+        assert time.time() - began < 25, seen
+        page.wait_for_timeout(30)
+    assert seen[0] > 2, f'no time to read: {seen}'
+    assert all(b - a > 1.6 for a, b in zip(seen, seen[1:])), f'too fast: {seen}'
+    page.wait_for_timeout(1500)
+    assert count() == 4 and button('Play again').count(), 'it does not stay'
+    # One turn at a time, back and on, and from any move
+    button('One move back').click()
+    page.wait_for_timeout(900)
+    assert count() == 3
+    page.wait_for_timeout(2500)
+    assert count() == 3, 'it went on by itself'
+    page.locator('.turns .move').first.click()
+    assert count() == 0
+    for _ in range(2):
+        button('One move on').click()
+    page.wait_for_timeout(1500)
+    assert count() == 2
+    # Half the speed takes twice as long, and is remembered
+    for name in ('Speed 1', 'Speed 1.5', 'Speed 2'):
+        button(name).click()
+    began = time.time()
+    button('Play').click()
+    page.wait_for_function("document.querySelectorAll('.turns [data-state=past]').length === 3")
+    assert time.time() - began > 3, time.time() - began
+    page.goto(URL + '#story-plan')
+    expect(button('Speed 0.5')).to_be_visible()
+    button('Speed 0.5').click()
+    page.goto(URL)
+    step(f'moves are shown at {seen} seconds, one at a time if wanted, and slower or faster')
     page.get_by_role('button', name='Twist corners', exact=True).click()
     page.get_by_role('group', name='Go to').get_by_role('button').last.click()
     while page.get_by_role('button', name='Next', exact=True).count():
@@ -109,6 +150,13 @@ with sync_playwright() as p:
     page.get_by_role('button', name='Next').click()
     expect(page.get_by_text('Swipe the layer on the cube, or tap here')).to_be_visible()
     shot('tip')
+    # Shown first, then asked for again
+    page.get_by_role('button', name='Show me').click()
+    page.get_by_role('button', name='Stop').wait_for()
+    began = time.time()
+    page.get_by_role('button', name='Show me').wait_for(timeout=9000)
+    assert time.time() - began > 1.7, 'shown too fast'
+    page.wait_for_timeout(300)
     done = []
     for _ in range(4):
         page.wait_for_timeout(250)

@@ -11,6 +11,7 @@ import { sound } from '../sound'
 import { hush, instruct } from '../voice'
 import { onGyro, tiltNow, useLink } from '../bluetooth/link'
 import { cubeScene } from './scene'
+import { TAPPED } from './hands'
 import { hasSpun } from './tilt'
 
 export interface Task {
@@ -55,9 +56,11 @@ export interface Performance {
   to: Hold | null
   press(move: Move): void
   restart(): void
+  /** The picture was used for something else: show how far it is */
+  redraw(): void
 }
 
-type Shown = Omit<Performance, 'press' | 'restart'>
+type Shown = Omit<Performance, 'press' | 'restart' | 'redraw'>
 
 /** The picture waits for the hands to turn the whole cube, but not for ever. Cubes that do not say how they are held get a short look. */
 const WAIT = { feeling: 4500, blind: 1500 }
@@ -85,6 +88,7 @@ export function usePerform(task: Task, onDone: (finish: Finish) => void): Perfor
 
   const said = useRef('')
   const finished = useRef(false)
+  const repaint = useRef(() => {})
 
   const point = useCallback((tracker: Tracker) => {
     const next = behind.current[0] ?? tracker.next
@@ -134,10 +138,10 @@ export function usePerform(task: Task, onDone: (finish: Finish) => void): Perfor
     const watch = (best: Tracker, spin: Move[]) => {
       if (useLink.getState().status !== 'on') {
         // The cube on screen turns around by itself. The words stay just long enough to be read.
-        spin.forEach((m) => void scene?.turn(m, 560))
+        spin.forEach((m) => void scene?.turn(m, 900))
         displayed = [...displayed, ...spin]
         behind.current = []
-        const timer = setTimeout(() => setState((old) => ({ ...old, spin: [] })), 1100)
+        const timer = setTimeout(() => setState((old) => ({ ...old, spin: [] })), 1700)
         return () => clearTimeout(timer)
       }
       const before = tiltNow()
@@ -160,6 +164,13 @@ export function usePerform(task: Task, onDone: (finish: Finish) => void): Perfor
       return stopWatching
     }
 
+    repaint.current = () => {
+      scene?.clear()
+      scene?.hint(null)
+      scene?.show(apply(start, displayed))
+      said.current = ''
+      if (!over) point(paths.best)
+    }
     current.current = paths.best
     finished.current = false
     said.current = ''
@@ -178,7 +189,8 @@ export function usePerform(task: Task, onDone: (finish: Finish) => void): Perfor
 
       // Someone may know another algorithm for this case. Fine, as long as it gets there.
       over = finished.current = best.done || (task.goal !== undefined && reached(task.goal, apply(start, best.shown)))
-      draw(best, 110)
+      // A real cube has turned already. On screen it has to be seen first.
+      draw(best, useLink.getState().status === 'on' ? 110 : TAPPED)
       if (outcome === 'slip') sound.slip()
       else if (!over && (outcome === 'step' || outcome === 'back')) sound.step()
 
@@ -220,5 +232,7 @@ export function usePerform(task: Task, onDone: (finish: Finish) => void): Perfor
   }, [])
   const restart = useCallback(() => setRound((r) => r + 1), [])
 
-  return useMemo(() => ({ ...state, press, restart }), [state, press, restart])
+  const redraw = useCallback(() => repaint.current(), [])
+
+  return useMemo(() => ({ ...state, press, restart, redraw }), [state, press, restart, redraw])
 }

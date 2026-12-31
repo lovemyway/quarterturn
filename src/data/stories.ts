@@ -6,7 +6,7 @@
 import { apply, invert, isRotation, parse, pieceOf, solved, STICKERS, turn, type Cube, type Move } from '../cube/moves'
 import { before } from '../cube/cases'
 import { next, stageOf } from '../cube/coach'
-import { rotateHold, toCore, YELLOW_UP } from '../cube/hold'
+import { rotateHold, stickerIds, toCore, YELLOW_UP } from '../cube/hold'
 import { STEPS, type StepId } from '../cube/steps'
 import { STEP } from './steps'
 
@@ -16,14 +16,24 @@ export interface Beat {
   /** Where it begins. Otherwise where the last one ended. */
   start?: Cube
   moves?: Move[]
-  /** The moves are not the point: play them quickly and do not spell them out */
+  /** The moves are not the point: play them without announcing each one, and do not spell them out */
   fast?: boolean
+  /** What the moves are about, piece by piece */
+  parts?: Part[]
   dim?: number[]
   mark?: number[]
   /** Pictures that follow each other instead of moves: what is greyed out in each */
   frames?: number[][]
   /** The bottom cannot be seen from above */
   below?: boolean
+}
+
+export interface Part {
+  name: string
+  /** Number of moves */
+  size: number
+  /** The piece to keep an eye on */
+  mark: number[]
 }
 
 export interface Case {
@@ -85,28 +95,55 @@ const scene = (name: string, look: Pick<Beat, 'dim' | 'mark'>, beats: (Omit<Beat
 
 // ------------------------------------------------------------------ the whole plan
 
-/** Few turns, but its solution needs every step once */
-const EXAMPLE = m("B2 R2 B R2 D2 B L2 U' F2")
+/** All four petals go up one by one and come down one by one, and every later step is needed, but rarely twice */
+const EXAMPLE = m("B L F D2 F2 B2 L' F2 L' F2")
 
 /** One real solve by the coach, cut into the eight steps */
-function chapters(): Record<StepId, Move[]> {
-  const parts = Object.fromEntries(STEPS.map((id) => [id, [] as Move[]])) as Record<StepId, Move[]>
+function chapters(): Record<StepId, { moves: Move[]; parts: Part[] }> {
+  const all = Object.fromEntries(STEPS.map((id) => [id, { moves: [], parts: [] }])) as unknown as Record<StepId, { moves: Move[]; parts: Part[] }>
+  const from = stickerIds(YELLOW_UP)
+  let picture = apply(solved(), EXAMPLE)
   let core = apply(solved(), EXAMPLE.map((move) => toCore(YELLOW_UP, move)))
   let hold = YELLOW_UP
   while (stageOf(core) !== 'done') {
     const step = next(core, hold)
+    const { moves, parts } = all[step.stage as StepId]
+    if (step.stage === 'twist') parts.push(...corners(step.parts, picture))
+    else parts.push({ name: step.title, size: step.parts.flat().length, mark: step.piece.map((id) => from.indexOf(id)) })
     for (const move of step.parts.flat()) {
-      parts[step.stage as StepId].push(move)
+      moves.push(move)
+      picture = turn(picture, move)
       if (isRotation(move)) hold = rotateHold(hold, move)
       else core = turn(core, toCore(hold, move))
     }
   }
+  return all
+}
+
+/** The last step is one long line of turns. It is easier to follow corner by corner. */
+function corners(rounds: Move[][], cube: Cube): Part[] {
+  const parts: Part[] = []
+  let size = 0
+  let round = 0
+  for (const moves of rounds) {
+    const { length } = moves
+    size += length
+    if (length === 4) {
+      // The corner at the front right
+      const mark = pieceOf(8).map((spot) => cube[spot])
+      if (round++ === 0) parts.push({ name: `Corner ${parts.length + 1}: repeat until yellow is up`, size: 0, mark })
+      parts.at(-1)!.size += size
+      size = 0
+    } else round = 0
+    cube = apply(cube, moves)
+  }
+  if (size > 0) parts.push({ name: 'Turn the top back', size, mark: [] })
   return parts
 }
 
 function plan(): Story {
   const solve = chapters()
-  const step = (id: StepId, title: string, text: string): Beat => ({ title, text, moves: solve[id], fast: true, dim: VIEW[id] })
+  const step = (id: StepId, title: string, text: string): Beat => ({ title, text, ...solve[id], fast: true, dim: VIEW[id] })
   return {
     title: 'How it works',
     cases: [
@@ -312,7 +349,7 @@ const STEP_STORIES: Record<StepId, () => Case[]> = {
   twist: () => [
     scene('The goal', {}, [
       { title: 'The last corners turn yellow up', text: 'Everything is in its place. Two corners are only twisted.', start: at(rounds(TWIST, 2) + ' U ' + rounds(TWIST, 4) + " U'"), mark: [...pieceOf(8), ...pieceOf(2)] },
-      { title: 'Why this works', text: 'Do these four turns six times, and the cube is as it was. Twisted corners always need six, or twelve, in total. So the layers below come back by themselves with the last corner.', start: solved(), moves: rounds(TWIST, 6), fast: true },
+      { title: 'Why this works', text: 'Do these four turns six times, and the cube is as it was. Twisted corners always need six, or twelve, in total. So the layers below come back by themselves with the last corner.', start: solved(), moves: rounds(TWIST, 6), fast: true, parts: [1, 2, 3, 4, 5, 6].map((n) => ({ name: `Round ${n} of 6`, size: 4, mark: [] })) },
     ]),
     scene('Two are twisted', {}, [
       { title: 'Hold a twisted corner at the front right', text: 'Its yellow side looks to the right.', start: at(rounds(TWIST, 2) + ' U ' + rounds(TWIST, 4) + " U'"), mark: pieceOf(8) },

@@ -10,6 +10,7 @@ import { sound } from '../sound'
 import { useLink } from '../bluetooth/link'
 import { usePerform } from '../view/perform'
 import { cubeScene } from '../view/scene'
+import { tempo } from '../view/tempo'
 import { Pad } from '../view/Pad'
 import { Now } from '../view/Now'
 import { Strip } from '../view/Strip'
@@ -155,9 +156,9 @@ function Compare({ start, mine, helped, onNext, onRetry }: CompareProps) {
     if (at < 0 || at >= best.length) return
     let alive = true
     void (async () => {
-      await new Promise((r) => setTimeout(r, at === 0 ? 500 : 180))
+      await new Promise((r) => setTimeout(r, at === 0 ? 1000 : tempo() * 0.4))
       if (!alive) return
-      await cubeScene()?.turn(best[at], progress.getState().settings.pace)
+      await cubeScene()?.turn(best[at], tempo())
       if (alive) setAt(at + 1)
     })()
     return () => {

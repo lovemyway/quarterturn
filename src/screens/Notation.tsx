@@ -7,6 +7,7 @@ import { describe, pretty } from '../data/words'
 import { progress, useProgress } from '../store/progress'
 import { sound } from '../sound'
 import { cubeScene } from '../view/scene'
+import { tempo } from '../view/tempo'
 import { usePerform, type Finish } from '../view/perform'
 import { Pad } from '../view/Pad'
 import { Strip } from '../view/Strip'
@@ -61,7 +62,7 @@ export function TurnIt({ mode, limit = Infinity, onEnd }: { mode: 'do' | 'undo' 
     const scene = cubeScene()
     scene?.hint(null)
     if (!scene) return setReady(true)
-    void scene.turn(q.move, 420).then(() => setReady(true))
+    void scene.turn(q.move, tempo()).then(() => setReady(true))
   }, [q, mode])
 
   const onDone = useCallback((f: Finish) => {
@@ -135,8 +136,8 @@ export function NameIt() {
       while (alive && scene) {
         await new Promise((r) => setTimeout(r, 350))
         if (!alive) return
-        await scene.turn(q.move, 560)
-        await new Promise((r) => setTimeout(r, 700))
+        await scene.turn(q.move, tempo())
+        await new Promise((r) => setTimeout(r, 1100))
         if (alive) scene.show(solved())
       }
     })()

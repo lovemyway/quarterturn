@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { connect, disconnect, log, markSolved, support, tailOf, useLink, type Support } from '../bluetooth/link'
 import { tidyMac } from '../bluetooth/gan'
 import { progress, useProgress } from '../store/progress'
+import { tempoOf } from '../view/tempo'
 import { ui, useUi } from '../store/ui'
 import { alignGyro } from '../view/CubeView'
 import { canSpeak, sample } from '../voice'
@@ -145,6 +146,14 @@ function Options() {
         <div className="chips">
           {([['night', 'Night'], ['day', 'Day'], ['lilac', 'Lilac']] as const).map(([id, name]) => (
             <button key={id} type="button" aria-pressed={settings.colours === id} onClick={() => progress.getState().set({ colours: id })}>{name}</button>
+          ))}
+        </div>
+      </div>
+      <div className="choice" role="group" aria-label="Speed of demonstrations">
+        <span>Speed when moves are shown</span>
+        <div className="chips">
+          {([[0.5, 'Slow'], [1, 'Normal'], [2, 'Fast']] as const).map(([speed, name]) => (
+            <button key={speed} type="button" aria-pressed={settings.tempo === tempoOf(speed)} onClick={() => progress.getState().set({ tempo: tempoOf(speed) })}>{name}</button>
           ))}
         </div>
       </div>

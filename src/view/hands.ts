@@ -19,6 +19,9 @@ export interface Hands {
   spin(move: Move): void
 }
 
+/** A turn made by tapping, in milliseconds: slow enough to see which layer it was */
+export const TAPPED = 360
+
 /** `active` while the picture is not needed for anything else. It starts over when `start` changes. */
 export function useHands(start: Hold = YELLOW_UP, active = true, ms = 110): Hands {
   const key = start.join('')
@@ -55,7 +58,7 @@ export function useHands(start: Hold = YELLOW_UP, active = true, ms = 110): Hand
   }, [])
 
   const press = useCallback((move: Move) => {
-    void cubeScene()?.turn(move, isRotation(move) ? 260 : ms)
+    void cubeScene()?.turn(move, isRotation(move) ? 600 : Math.max(ms, TAPPED))
     const held = now.current
     const { rotation } = felt(move)
     // A slice is one turn to look at, two for the outer faces, and the centres go with it

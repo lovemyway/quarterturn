@@ -53,7 +53,7 @@ export interface Settings {
   /** Has turned a layer of the picture with a finger, so nobody has to explain it any more */
   swiped: boolean
   /** Milliseconds per quarter turn when the app shows a move */
-  pace: number
+  tempo: number
   arrows: boolean
   gyro: boolean
   /** What the coach may use: the beginner steps, what you remember, the sets below, or a computer's answer */
@@ -103,7 +103,7 @@ interface Actions {
 const EMPTY: Data = {
   cards: {}, lessons: {}, reading: {}, days: {}, solves: [], steps: {}, met: {}, daily: null, memory: 3, cross: 2,
   settings: {
-    colours: 'night', sound: true, voice: 'off', swiped: false, pace: 420, arrows: true, gyro: true,
+    colours: 'night', sound: true, voice: 'off', swiped: false, tempo: 800, arrows: true, gyro: true,
     method: 'beginner', sets: ['f2l', 'oll2', 'pll2'], direct: false, blind: true,
   },
 }

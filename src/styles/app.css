@@ -376,7 +376,15 @@ input[type='radio'], input[type='checkbox'] { width: 22px; height: 22px; accent-
 .square:disabled { opacity: .4 }
 /* Every picture gets the same room, so the cube stays the same size */
 .telling { display: grid; gap: inherit; align-content: start }
-@media (min-height: 700px) { .telling { min-height: 212px } }
+@media (min-height: 700px) { .telling { min-height: 226px } }
+.turns { display: flex; align-items: center; gap: 8px }
+.turns > button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 22px; background: var(--soft) }
+.turns > button:disabled { opacity: .35 }
+.turns > div { flex: 1; min-width: 0; display: grid; gap: 2px; justify-items: center; text-align: center }
+.turns b { font-size: 15px; line-height: 1.25; text-wrap: balance }
+.turns small { color: var(--mute); font-variant-numeric: tabular-nums }
+.turns .strip-box { justify-items: center }
+.turns .strip { justify-content: center }
 /* On a low screen the text scrolls, the buttons do not */
 .story > .foot:not(.quiet) { position: sticky; bottom: 0; z-index: 1; padding-block: 8px; margin-block: -8px; background: var(--paper); box-shadow: 0 36px var(--paper) }
 .story > .foot ~ * { position: relative; z-index: 2 }

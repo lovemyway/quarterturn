@@ -100,7 +100,7 @@ export function SetPage({ id }: { id: string }) {
 export function CasePage({ id }: { id: string }) {
   const c = BY_ID.get(id) ?? BY_ID.get('tr-right')!
   const card = useProgress((s) => s.cards[c.id])
-  const pace = useProgress((s) => s.settings.pace)
+  const tempo = useProgress((s) => s.settings.tempo)
   const [alg, setAlg] = useState(card?.alg ?? 0)
   const text = c.algs[alg] ?? c.algs[0]
   const parts = useMemo(() => chunks(text), [text])
@@ -141,8 +141,8 @@ export function CasePage({ id }: { id: string }) {
     }
     setPlaying(true)
     for (; i < moves.length; i++) {
-      await scene?.turn(moves[i], pace)
-      await new Promise((r) => setTimeout(r, pace * 0.25))
+      await scene?.turn(moves[i], tempo)
+      await new Promise((r) => setTimeout(r, tempo * 0.35))
       if (run.current !== mine) return
       setAt(i + 1)
     }
@@ -152,7 +152,7 @@ export function CasePage({ id }: { id: string }) {
     if (at >= moves.length) return
     run.current++
     setPlaying(false)
-    void cubeScene()?.turn(moves[at], 220)
+    void cubeScene()?.turn(moves[at], Math.min(500, tempo))
     setAt(at + 1)
   }
 
@@ -168,7 +168,7 @@ export function CasePage({ id }: { id: string }) {
           <button type="button" className="icon" aria-label="One move on" disabled={at >= moves.length} onClick={forward}><StepForward /></button>
           <label>
             <span>Slow</span>
-            <input type="range" id="pace" aria-label="Speed" min={-900} max={-140} step={20} value={-pace} onChange={(e) => progress.getState().set({ pace: -Number(e.target.value) })} />
+            <input type="range" id="pace" aria-label="Speed" min={-1600} max={-160} step={20} value={-tempo} onChange={(e) => progress.getState().set({ tempo: -Number(e.target.value) })} />
             <span>Fast</span>
           </label>
         </div>

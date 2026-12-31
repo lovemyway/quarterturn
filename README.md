@@ -2,7 +2,7 @@
 
 Learn to solve the cube, driven by a GAN smart cube over Web Bluetooth. Made for a GAN i4 and a phone on the table next to it.
 
-- **Learn**: first the goal and the plan of a solve in moving pictures, with typical cases for each of the eight steps. Then 17 short lessons, from "what is an R" to the last layer. Every step waits for the right turn on your cube. Below them the plan for today: about ten minutes of reviews, letters, one step repeated and a solve.
+- **Learn**: first the goal and the plan of a solve in moving pictures, with typical cases for each of the eight steps. They play slowly and stay when they are done; take the turns one at a time, or change the speed. Then 17 short lessons, from "what is an R" to the last layer. Every step waits for the right turn on your cube. Below them the plan for today: about ten minutes of reviews, letters, one step repeated and a solve.
 - **Algorithms**: F2L (41), OLL (57), PLL (21), the two-look sets, the beginner method and the triggers. Each case goes from reading along, to filling gaps, to memory, to a random side. After that spaced repetition brings it back.
 - **Practice**: any of the eight beginner steps over and over, each time set up with a few turns, five notation drills and four algorithm drills. What you get wrong comes up more often.
 - **Solve**: a coach that reads your cube and explains the next step, with beginner steps, with what you have learned, with the sets you choose, or in the fewest turns a computer finds. Or a quiet one that only watches, helps in three stages when asked, and finds the way back when something has come apart. A cross drill that compares you with the shortest way. A timer that runs by itself, with splits, replay and the last-layer cases that came up.

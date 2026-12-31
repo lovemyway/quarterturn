@@ -106,7 +106,7 @@ function tile(size: number, radius: number): ShapeGeometry {
 
 /** 0 → 1 (→ 2 for a half turn) → 0, over and over */
 function push(t: number, beats: number): number {
-  const [rest, go, hold, back] = [260, 420, 200, 380]
+  const [rest, go, hold, back] = [340, 600, 340, 480]
   const at = t % (rest + beats * (go + hold) + back + rest)
   let from = rest
   for (let i = 0; i < beats; i++, from += go + hold) {
@@ -620,6 +620,8 @@ export class CubeScene {
       const by = this.held && this.held.axis === axis && layers.join() === String(this.held.layer) ? this.held.angle : null
       const same = this.cue?.axis === axis && this.cue.layers.join() === layers.join()
       const from = by ?? (same ? this.pushed : 0)
+      // A finger has done most of it
+      if (by !== null) job.ms = Math.min(job.ms, 160)
       this.held = null
       this.settle()
       this.pushed = from

@@ -12,6 +12,7 @@ import { sound } from '../sound'
 import { useLink } from '../bluetooth/link'
 import { cubeScene } from '../view/scene'
 import { usePerform } from '../view/perform'
+import { demonstrate, wait } from '../view/tempo'
 import { Pad } from '../view/Pad'
 import { Now } from '../view/Now'
 import { Explain, holdText, Session } from '../view/ui'
@@ -65,21 +66,16 @@ function useStage(view: Step['view']) {
     scene.focus(view?.dim, view?.mark)
     if (!view?.loop) return
     let alive = true
-    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
     void (async () => {
-      while (alive) {
-        await wait(700)
-        for (const move of view.loop!) {
-          if (!alive) return
-          await scene.turn(move, 480)
-          await wait(160)
-        }
-        await wait(900)
+      await wait(1500)
+      while (alive && await demonstrate(view.loop!, () => alive)) {
+        await wait(1200)
         if (alive) scene.show(start)
       }
     })()
     return () => {
       alive = false
+      scene.hint(null)
       scene.clear()
     }
   }, [view])
@@ -124,14 +120,23 @@ function Do({ step, onNext }: { step: Extract<Step, { type: 'do' }>; onNext: () 
     },
     () => setTimeout(() => (round + 1 < rounds ? setRound(round + 1) : onNext()), 750),
   )
-  const show = () => {
+  // While it is shown nothing is asked for
+  const [showing, setShowing] = useState(false)
+  const { redraw } = perform
+  useEffect(() => {
+    if (!showing) return
+    let alive = true
     const scene = cubeScene()
-    const start = step.view?.start ?? solved()
-    scene?.hint(null)
-    scene?.show(start)
-    step.moves.forEach((m) => void scene?.turn(m, progress.getState().settings.pace))
-    void scene?.idle().then(perform.restart)
-  }
+    scene?.show(step.view?.start ?? solved())
+    void demonstrate(step.moves, () => alive).then((done) => done && setShowing(false))
+    // A turn of the own cube is a try, and it counts
+    const stop = live.onTurn(() => setShowing(false))
+    return () => {
+      alive = false
+      stop()
+      redraw()
+    }
+  }, [showing, step, redraw])
   return (
     <div className="step">
       <h2>{step.title}</h2>
@@ -140,7 +145,7 @@ function Do({ step, onNext }: { step: Extract<Step, { type: 'do' }>; onNext: () 
       {rounds > 1 && <Rounds of={rounds} done={round + (perform.phase === 'done' ? 1 : 0)} />}
       <Pad onPress={perform.press} more={step.moves.some((m) => /[rMf]/.test(m))} />
       <div className="foot quiet">
-        <button type="button" onClick={show}>Show me</button>
+        <button type="button" onClick={() => setShowing(!showing)}>{showing ? 'Stop' : 'Show me'}</button>
         <button type="button" onClick={onNext}>Skip</button>
       </div>
     </div>

@@ -82,6 +82,32 @@ describe('stories', () => {
     expect([21, 23, 48, 50].filter((i) => before[i] === i)).toHaveLength(3)
   })
 
+  it('names every piece of the solve while it is brought home', () => {
+    let cube = storyOf('plan').cases.find((c) => c.name === 'The plan')!.beats.at(-1)!.start!
+    for (const { title, parts, moves } of run('plan', 'The solve').filter((b) => b.parts)) {
+      // then
+      expect(parts!.reduce((n, p) => n + p.size, 0), title).toBe(moves!.length)
+      let from = 0
+      for (const { name, size, mark } of parts!) {
+        const end = apply(cube, moves!.slice(from, from += size))
+        // Marks are whole pieces, and the piece in question does move
+        for (const id of mark) expect(pieceOf(id).every((i) => mark.includes(i)), name).toBe(true)
+        if (mark.length === 2 || (mark.length === 3 && title.startsWith('Step 3'))) {
+          expect(name.match(/white|red|orange|green|blue/g)!.every((c) => mark.some((id) => colour(id) === c)), `${name}: ${mark.map(colour)}`).toBe(true)
+          expect(mark.some((id) => cube.indexOf(id) !== end.indexOf(id)), name).toBe(true)
+        }
+        if (name.startsWith('Corner')) {
+          // It was twisted, and at the end its yellow side is up
+          const yellow = mark.find((id) => id < 9)!
+          expect(facing(cube.indexOf(yellow)), name).not.toBe('up')
+          expect(facing(end.indexOf(yellow)), name).toBe('up')
+        }
+        cube = end
+      }
+    }
+    expect(isSolved(cube)).toBe(true)
+  })
+
   it('says where the colours look, and they do', () => {
     // daisy
     const mid = run('daisy', 'In the middle layer')
