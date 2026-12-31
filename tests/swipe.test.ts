@@ -49,6 +49,7 @@ describe('turning layers with a finger', () => {
       const found = touch(...onScreen(new Vector3(...p)))
       expect(found?.point.z, p.join()).toBeCloseTo(-1.5)
       expect([0, 1]).toContain(found?.axis)
+      expect(found?.near).toBe(true)
     }
     // Beside the front there is room to take the whole cube
     for (const p of [[-1.9, 0, 1.5], [0, -1.9, 1.5], [1.5, -1.9, 0], [-1.9, 1.5, 0], [0, 1.5, -2.6]]) {

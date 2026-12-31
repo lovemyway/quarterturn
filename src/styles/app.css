@@ -154,6 +154,14 @@ nav button[aria-current] { color: var(--ink); background: var(--soft) }
 .hero-cube { position: relative; height: min(40dvh, 330px); margin-inline: calc(-1 * var(--side)) }
 .hero .hero-cube > p { position: absolute; inset: auto 0 0; margin: 0; max-width: none; text-align: center; font-size: 15px; font-weight: 500; pointer-events: none }
 .hero-cube:has(> p) .cube { inset: 0 0 24px }
+/* In the corners, where the cube never is */
+.cube > button { position: absolute; display: grid; place-items: center; min-width: 48px; height: 48px; border-radius: 24px; touch-action: none }
+.cube > .side { bottom: 4px; color: var(--mute) }
+.cube > .side:active { background: color-mix(in srgb, var(--ink) 14%, transparent) }
+.side[data-way='-1'] { left: 6px }
+.side[data-way='1'] { right: 6px }
+.cube > .straight { top: 6px; right: 10px; height: 40px; padding: 0 14px; font-size: 14px; font-weight: 500; background: color-mix(in srgb, var(--ink) 12%, transparent) }
+.cube > .straight[data-far] { background: var(--ink); color: var(--on-ink) }
 .hero h2 { font-size: 32px; font-weight: 700 }
 .hero p { font-size: 17px; margin: 6px 0 16px }
 .hero .second { background: var(--paper) }

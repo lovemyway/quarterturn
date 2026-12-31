@@ -97,7 +97,7 @@ export function Play() {
             <p>
               {won ? `${clockText(won.ms)} ${won.ms < 60_000 ? 'seconds' : 'minutes'}, ${plural(won.turns, 'quarter turn')}.`
                 : linked ? 'Turn it, and see what every turn is called.'
-                : 'Swipe a layer to turn it, and see what the turn is called. Drag beside the cube to turn the whole cube around.'}
+                : 'Swipe a layer to turn it, and see what the turn is called. Drag beside the cube, or anywhere with two fingers, to turn the whole cube. It stays the way you leave it.'}
             </p>
           </>
         )}

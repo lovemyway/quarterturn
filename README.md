@@ -7,7 +7,7 @@ Learn to solve the cube, driven by a GAN smart cube over Web Bluetooth. Made for
 - **Practice**: any of the eight beginner steps over and over, each time set up with a few turns, five notation drills and four algorithm drills. What you get wrong comes up more often.
 - **Solve**: a coach that reads your cube and explains the next step, with beginner steps, with what you have learned, with the sets you choose, or in the fewest turns a computer finds. Or a quiet one that only watches, helps in three stages when asked, and finds the way back when something has come apart. A cross drill that compares you with the shortest way. A timer that runs by itself, with splits, replay and the last-layer cases that came up.
 
-Moves can be read aloud, in words or by letter. Everything works without a connected cube as well: swipe the layers of the one on screen, drag beside it to turn it around, or tap the big tile. Everything is held yellow up, green in front. Progress stays in the browser.
+Moves can be read aloud, in words or by letter. Everything works without a connected cube as well: swipe the layers of the one on screen, drag beside it (or anywhere with two fingers) to turn it around, or tap the big tile. The view stays the way it is left. Everything is held yellow up, green in front. Progress stays in the browser.
 
 ## Run
 
@@ -54,7 +54,7 @@ GAN cubes encrypt their packets with a key salted with their Bluetooth address, 
 | `src/bluetooth/gan.ts` | GAN protocol generations 2 to 4, no Bluetooth calls, testable |
 | `src/bluetooth/link.ts` | Connecting, address, reconnecting, packet log |
 | `src/data/` | Algorithms, lessons and the explained cases (`stories.ts`) |
-| `src/view/` | 3D scene (three.js), fingers on it (`swipe.ts`, `hands.ts`), move strip, diagrams |
+| `src/view/` | 3D scene (three.js), fingers on it (`swipe.ts`, `hands.ts`), where it is looked at from (`sight.ts`), move strip, diagrams |
 | `src/screens/` | The screens |
 | `e2e/` | A simulated GAN i4 and a browser run through the whole app |
 

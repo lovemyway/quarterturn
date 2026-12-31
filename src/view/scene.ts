@@ -10,6 +10,7 @@ import {
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { amount, base, FACES, solved, STICKERS, turn, TURNS, write, type Cube, type Face, type Move } from '../cube/moves'
 import { around, circle, ribbon } from './ribbon'
+import { cornerFor, facing, frontSeen, sideFor, STEEP, unwind, type Away, type View } from './sight'
 import { grip, named, pull, type Grip } from './swipe'
 
 /** Real colours of the cube, by its own faces */
@@ -48,6 +49,11 @@ interface Cue {
   quarters: -2 | -1 | 1
   /** When it came up; 0 while earlier turns are still on their way */
   since: number
+  /** Which side the arrow lies on, and whether it is a round one on the front itself */
+  at: number
+  flat: boolean
+  /** Round arrows are flat, so their colour has to be on the side that is seen */
+  behind: boolean
 }
 
 export interface Look {
@@ -63,7 +69,7 @@ export interface Look {
 /** Without a real cube the picture takes its place: fingers turn its layers */
 export interface Touch {
   turn(move: Move): void
-  /** The whole cube was turned around. Without this it swings back. */
+  /** The whole cube was turned around, so another side is the front now. Without this the front stays the front, wherever it is. */
   spin?(move: Move): void
   /** Slices in the middle may be turned as well */
   slices?: boolean
@@ -145,8 +151,13 @@ export class CubeScene {
   private queue: Queued[] = []
   private started = 0
   private frame = 0
-  private look = { ...REST }
-  private drag: { id: number; x: number; y: number; yaw: number; pitch: number } | null = null
+  private look: View = { ...REST }
+  /** The view that was chosen by hand. It stays until it is reset, the screen changes or the bottom has to be shown. */
+  private chosen: View | null = null
+  private place = ''
+  /** Told when the view is another than the usual one, and when it is back */
+  private tell: ((away: Away) => void) | null = null
+  private drag: { id: number; x: number; y: number; yaw: number; pitch: number; moved: boolean } | null = null
   private orientation: Quaternion | null = null
   private hands: Touch | null = null
   private forHands = false
@@ -224,12 +235,15 @@ export class CubeScene {
     this.observer.observe(host)
     this.orientation = null
     this.body.quaternion.identity()
-    this.look = { ...this.rest }
+    // The next task on the same screen is no reason to look at the cube another way
+    if (this.place !== location.hash) this.chosen = null
+    this.place = location.hash
+    this.look = { ...this.view }
     this.resize()
   }
 
   unmount(host: HTMLElement) {
-    this.under = false
+    this.below = false
     this.observer.unobserve(host)
     if (this.canvas.parentElement === host) this.canvas.remove()
     this.clear()
@@ -269,11 +283,72 @@ export class CubeScene {
 
   /** Look at the bottom for a while */
   set below(below: boolean) {
+    if (below !== this.under) this.choose(null)
     this.under = below
     this.wake()
   }
 
-  private get rest() {
+  /** Who wants to know whether the view is another than the usual one */
+  set onAway(tell: ((away: Away) => void) | null) {
+    this.tell = tell
+    tell?.(this.away)
+  }
+
+  private get away(): Away {
+    return !this.chosen ? 'no' : facing(this.chosen.yaw).quarters === 0 ? 'yes' : 'front'
+  }
+
+  private choose(view: View | null) {
+    const was = this.away
+    this.chosen = view
+    if (was !== this.away) this.tell?.(this.away)
+  }
+
+  /** Back to the usual view */
+  straighten() {
+    this.look.yaw = unwind(this.look.yaw, this.rest.yaw)
+    this.choose(null)
+    this.wake()
+  }
+
+  /** Look at the side to the right (1) or to the left (-1) */
+  around(way: 1 | -1) {
+    if (this.drag) return
+    if (this.hands?.spin) {
+      // The view stays, the cube turns
+      this.finish()
+      this.look.yaw -= way * QUARTER
+      this.spun(way)
+    } else {
+      const { yaw, pitch } = this.view
+      this.keep({ yaw: yaw + way * QUARTER, pitch })
+    }
+    this.wake()
+  }
+
+  /** What was turned by looking is now turned for real. The picture stays as it is. */
+  private spun(quarters: number) {
+    const n = ((quarters % 4) + 4) % 4
+    if (n === 0) return
+    const move = write('y', n)
+    this.cube = turn(this.cube, move)
+    this.repaint()
+    this.hands?.spin?.(move)
+  }
+
+  /** Stay with this view. One that is almost the usual one becomes the usual one. */
+  private keep({ yaw, pitch }: View) {
+    const { rest } = this
+    const near = unwind(yaw, rest.yaw)
+    this.look.yaw += near - yaw
+    this.choose(Math.abs(near - rest.yaw) + Math.abs(pitch - rest.pitch) < 0.1 ? null : { yaw: near, pitch })
+  }
+
+  private get view(): View {
+    return this.chosen ?? this.rest
+  }
+
+  private get rest(): View {
     return this.under ? BELOW : this.hands ? REACH_IN : REST
   }
 
@@ -378,8 +453,7 @@ export class CubeScene {
   /** Point at the turn that comes next, or at the one that has to be taken `back` */
   hint(move: Move | null, back = false) {
     if (move === (this.cue?.move ?? null) && back === (this.cue?.back ?? back)) return
-    this.arrow.traverse((part) => part instanceof Mesh && part.geometry.dispose())
-    this.arrow.clear()
+    this.strip()
     this.arrow.visible = false
     if (this.queue.length === 0) this.settle()
     this.cue = null
@@ -387,25 +461,42 @@ export class CubeScene {
       const { axis, layers, sign } = TURNS[base(move)]
       const n = amount(move)
       // Clockwise from the positive end runs against the angle
-      this.cue = { move, back, axis, layers, quarters: n === 2 ? (-2 * sign) as -2 : n === 3 ? sign : (-sign as -1), since: 0 }
-      this.arrow.add(this.buildArrow(this.cue))
+      this.cue = { move, back, axis, layers, quarters: n === 2 ? (-2 * sign) as -2 : n === 3 ? sign : (-sign as -1), since: 0, at: -1, flat: false, behind: false }
+      this.lay(this.cue)
     }
     this.repaint()
     this.wake()
   }
 
+  private strip() {
+    this.arrow.traverse((part) => part instanceof Mesh && part.geometry.dispose())
+    this.arrow.clear()
+  }
+
+  /** The arrow has to be seen, whichever way the cube is looked at */
+  private lay(cue: Cue) {
+    const eye = new Vector3(0, 0, 1).applyQuaternion(this.turned().invert())
+    const flat = cue.axis === 2 && cue.layers.includes(1) && frontSeen(eye, cue.flat)
+    const was = Math.max(0, cue.at)
+    const at = cue.axis === 2 ? (flat ? 0 : cornerFor(eye, was)) : sideFor(eye, cue.axis, was)
+    const behind = cue.axis === 2 && eye.z < 0
+    if (at === cue.at && flat === cue.flat && behind === cue.behind) return
+    Object.assign(cue, { at, flat, behind })
+    this.strip()
+    this.arrow.add(this.buildArrow(cue))
+  }
+
   /**
    * The head always lies on a side that faces the viewer. For layers around the sides and
-   * the top that is the front. For the front it is the front itself, in a circle, and for
-   * the layers behind it a circle that stands out over the top and the right side.
+   * the top that is the front, if it can be seen. For the front it is the front itself, in a
+   * circle, and for the layers behind it a circle that stands out over two other sides.
    */
-  private buildArrow({ axis, layers, quarters, back }: Cue): Group {
+  private buildArrow({ axis, layers, quarters, back, at, flat: front, behind }: Cue): Group {
     const wide = layers.length
     const heads = Math.abs(quarters)
     const forward = quarters > 0
     const size = { shaft: [0.15, 0.22, 0.26][wide - 1], head: [0.42, 0.6, 0.7][wide - 1], heads }
     const middle = layers.reduce((a, b) => a + b, 0) / wide
-    const front = axis === 2 && layers.includes(1)
 
     let path = around
     let ends: [number, number]
@@ -420,11 +511,13 @@ export class CubeScene {
     const [from, to] = forward ? ends : [ends[1], ends[0]]
 
     const holder = new Group()
-    holder.add(new Mesh(ribbon(path, { ...size, from, to, grow: 0.075, lift: 0.035 }), this.edgePaint))
-    holder.add(new Mesh(ribbon(path, { ...size, from, to, grow: 0, lift: 0.055 }), back ? this.backPaint : this.arrowPaint))
+    const [edge, fill] = behind ? [0.055, 0.035] : [0.035, 0.055]
+    holder.add(new Mesh(ribbon(path, { ...size, from, to, grow: 0.075, lift: edge }), this.edgePaint))
+    holder.add(new Mesh(ribbon(path, { ...size, from, to, grow: 0, lift: fill }), back ? this.backPaint : this.arrowPaint))
     // Paths are made for the z axis: x → next axis, y → the one after, z → this axis
     if (axis === 0) holder.quaternion.setFromAxisAngle(new Vector3(1, 1, 1).normalize(), (2 * Math.PI) / 3)
     if (axis === 1) holder.quaternion.setFromAxisAngle(new Vector3(1, 1, 1).normalize(), (4 * Math.PI) / 3)
+    holder.quaternion.multiply(new Quaternion().setFromAxisAngle(AXES[2], at * QUARTER))
     if (axis !== 2) holder.position.copy(AXES[axis]).multiplyScalar(middle)
     return holder
   }
@@ -461,8 +554,9 @@ export class CubeScene {
     if (this.forHands !== (this.hands !== null)) this.resize()
     if (!this.drag) {
       const k = 1 - Math.exp(-dt / 110)
-      const dy = this.rest.yaw - this.look.yaw
-      const dp = this.rest.pitch - this.look.pitch
+      const { view } = this
+      const dy = view.yaw - this.look.yaw
+      const dp = view.pitch - this.look.pitch
       if (Math.abs(dy) + Math.abs(dp) > 0.002) {
         this.look.yaw += dy * k
         this.look.pitch += dp * k
@@ -550,8 +644,15 @@ export class CubeScene {
     return true
   }
 
+  /** How the cube stands in the picture */
+  private turned(): Quaternion {
+    this.rig.rotation.set(this.look.pitch, -this.look.yaw, 0, 'XYZ')
+    return this.rig.quaternion.clone().multiply(this.body.quaternion)
+  }
+
   private draw() {
     this.rig.rotation.set(this.look.pitch, -this.look.yaw, 0, 'XYZ')
+    if (this.cue) this.lay(this.cue)
     this.renderer.render(this.scene, this.camera)
   }
 
@@ -595,27 +696,49 @@ export class CubeScene {
         return
       }
     }
-    this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw: this.look.yaw, pitch: this.look.pitch }
+    this.take(e.pointerId, e.clientX, e.clientY)
   }
 
-  private readonly pull = (e: PointerEvent) => {
+  /** This finger turns the whole cube from now on. x and y are where it started. */
+  take(id: number, x: number, y: number) {
+    this.finger = null
+    this.drag = { id, x, y, ...this.look, moved: false }
+    try {
+      this.canvas.setPointerCapture(id)
+    } catch {
+      /* as above */
+    }
+  }
+
+  private readonly pull = (e: PointerEvent): void => {
     if (this.finger) return this.swipe(e)
     if (this.drag?.id !== e.pointerId) return
-    const size = Math.max(200, this.canvas.clientHeight)
-    this.look.yaw = this.drag.yaw - ((e.clientX - this.drag.x) / size) * 3.6
-    this.look.pitch = Math.max(-1.45, Math.min(1.45, this.drag.pitch + ((e.clientY - this.drag.y) / size) * 3.6))
+    const { clientWidth, clientHeight } = this.canvas
+    const [dx, dy] = [e.clientX - this.drag.x, e.clientY - this.drag.y]
+    if (!this.drag.moved && Math.hypot(dx, dy) < 5) return
+    this.drag.moved = true
+    // The cube goes with the finger, like a ball would
+    const size = Math.max(160, Math.min(clientWidth, clientHeight))
+    this.look.yaw = this.drag.yaw - (dx / size) * 3.8
+    this.look.pitch = Math.max(-STEEP, Math.min(STEEP, this.drag.pitch + (dy / size) * 3.8))
     this.wake()
   }
 
-  private swipe(e: PointerEvent) {
+  private swipe(e: PointerEvent): void {
     const finger = this.finger!
     if (e.pointerId !== finger.id) return
     const by = [e.clientX - finger.x, e.clientY - finger.y] as const
     let { held } = this
     if (!held || held.free) {
       if (Math.hypot(...by) < 7) return
+      const pulled = pull(finger.grip, by, this.onScreen)
+      if (finger.grip.near && pulled.axis !== 2) {
+        // Beside the cube, and not along its back layer: that is about the whole cube
+        this.take(finger.id, finger.x, finger.y)
+        return this.pull(e)
+      }
       this.settle()
-      held = this.held = { ...pull(finger.grip, by, this.onScreen), angle: 0, trail: [[finger.at, 0]], free: false }
+      held = this.held = { ...pulled, angle: 0, trail: [[finger.at, 0]], free: false }
     }
     const raw = by[0] * held.perPixel[0] + by[1] * held.perPixel[1]
     // A layer that may not turn gives a little, so that it does not seem broken
@@ -645,15 +768,13 @@ export class CubeScene {
     }
     if (drag?.id !== e.pointerId) return
     this.drag = null
-    const far = (this.rest.yaw - this.look.yaw) / QUARTER
-    const quarters = Math.sign(far) * Math.floor(Math.abs(far) + 0.65)
-    if (this.touch?.spin && quarters % 4 !== 0 && e.type === 'pointerup') {
-      // To the right is y’. The picture stays as it is: what was turned by looking is now turned for real.
-      const move = write('y', -quarters)
-      this.cube = turn(this.cube, move)
-      this.look.yaw += quarters * QUARTER
-      this.repaint()
-      this.touch.spin(move)
+    if (drag.moved) {
+      if (this.hands?.spin) {
+        const { quarters, yaw } = facing(this.look.yaw)
+        this.look.yaw = yaw
+        this.spun(quarters)
+      }
+      this.keep(this.look)
     }
     this.wake()
   }

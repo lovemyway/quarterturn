@@ -1,5 +1,6 @@
 """Plays the built app without a cube: swipes, drags and taps. Usage: python3 e2e/touch.py [url]"""
-import os, re, sys
+import io, os, re, sys
+from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright, expect
 
 URL = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:4173/'
@@ -40,6 +41,14 @@ with sync_playwright() as p:
             cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': at(i / steps)})
             page.wait_for_timeout(12)
         cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+
+    def picture():
+        return Image.open(io.BytesIO(page.locator('.cube canvas').screenshot())).convert('RGB')
+
+    def differs(a, b):
+        """More than a few pixels along the edges"""
+        d = ImageChops.difference(a, b).convert('L').point(lambda v: 255 if v > 60 else 0)
+        return sum(d.histogram()[128:]) > a.width * a.height * 0.004
 
     # From one sticker to another: on the front for its columns and rows, on the top for F and B
     FRONT = {
@@ -164,17 +173,49 @@ with sync_playwright() as p:
     swipe(0.465, -0.218, -0.043, 0.302)
     expect(page.locator('.now strong')).to_have_text('Back, its top to the right')
     # Two fingers take the whole cube, wherever they land
-    was = page.get_by_text(re.compile('quarter turns? so far')).inner_text()
-    before = page.locator('.cube canvas').screenshot()
-    two(-0.1, 0, 0.1, 0.1, -0.45, 0)
+    reset, front = page.get_by_role('button', name='Reset view'), page.get_by_role('button', name='To the front')
+    count = lambda: page.get_by_text(re.compile('quarter turns? so far')).inner_text()
+    was = count()
+    page.wait_for_timeout(400)
+    before = picture()
+    two(-0.1, 0, 0.1, 0.1, -0.3, 0.1)
     page.wait_for_timeout(700)
-    assert page.locator('.cube canvas').screenshot() != before, 'two fingers did not turn the cube'
-    assert page.get_by_text(re.compile('quarter turns? so far')).inner_text() == was, 'two fingers turned a layer'
-    # Whole cube around, then everything back one by one
-    before = page.locator('.cube canvas').screenshot()
-    swipe(0.42, 0.42, -0.45, 0, until=lambda: page.wait_for_timeout(150))
+    assert differs(picture(), before), 'two fingers did not turn the cube'
+    assert count() == was, 'two fingers turned a layer'
+    # The view stays exactly as it is when the finger lets go: sideways, up, down, and over the back layer's edge
+    for name, drag in {'right': (0.46, 0.4, -0.3, 0), 'up': (-0.46, 0.35, 0.02, -0.3), 'down': (-0.46, -0.3, 0, 0.35), 'over the back layer': (0.47, -0.1, -0.35, 0.03)}.items():
+        reset.click()
+        expect(reset).to_have_count(0)
+        page.wait_for_timeout(700)
+        usual = picture()
+        held = []
+        swipe(*drag, until=lambda: (page.wait_for_timeout(250), held.append(picture())))
+        page.wait_for_timeout(900)
+        assert differs(held[0], usual), f'{name}: nothing turned'
+        assert not differs(picture(), held[0]), f'{name}: the view did not stay'
+        assert count() == was, f'{name}: a layer was turned'
+        expect(reset).to_be_visible()
+    shot('kept')
+    reset.click()
     page.wait_for_timeout(700)
-    assert page.locator('.cube canvas').screenshot() != before, 'the cube did not stay turned around'
+    # The corners: a tap for the next side, a drag like beside the cube
+    usual = picture()
+    page.get_by_role('button', name='See the right side').tap()
+    page.wait_for_timeout(900)
+    assert differs(picture(), usual)
+    expect(page.locator('.now strong')).to_have_text('Whole cube to the left, like U')
+    expect(reset).to_have_count(0)
+    page.get_by_role('button', name='See the left side').tap()
+    page.wait_for_timeout(900)
+    assert not differs(picture(), usual), 'right and left again is not where it began'
+    corner = page.get_by_role('button', name='See the left side').bounding_box()
+    box = page.locator('.cube canvas').bounding_box()
+    size = min(box['width'], box['height'])
+    swipe((corner['x'] + 24 - box['x'] - box['width'] / 2) / size, (corner['y'] + 24 - box['y'] - box['height'] / 2) / size, 0.2, -0.1)
+    expect(reset).to_be_visible()
+    reset.click()
+    page.wait_for_timeout(700)
+    # Everything back one by one
     swipe(*FRONT['L'])
     page.wait_for_timeout(200)
     for _ in range(12):
@@ -229,7 +270,30 @@ with sync_playwright() as p:
     page.get_by_role('button', name='See examples').click()
     expect(page.get_by_role('button', name='Next', exact=True)).to_be_visible()
     page.get_by_role('button', name='Close').click()
-    goals = 0
+    # Another view stays from one step to the next. When it is about another side than the front, it says so.
+    page.get_by_role('button', name='Go on').click()
+    page.locator('.now > button').wait_for()
+    page.wait_for_timeout(500)
+    swipe(-0.46, 0.4, 0.25, -0.1)
+    expect(reset).to_be_visible()
+    page.get_by_role('button', name='See the right side').tap()
+    page.get_by_role('button', name='See the right side').tap()
+    expect(front).to_be_visible()
+    title = page.locator('.about h2').inner_text()
+    for _ in range(200):
+        if page.locator('.about h2').count() and page.locator('.about h2').inner_text() != title:
+            break
+        if page.locator('.now > button').count():
+            page.locator('.now > button').click(timeout=2000)
+        page.wait_for_timeout(60)
+    page.wait_for_timeout(300)
+    expect(front).to_be_visible()
+    shot('front')
+    front.click()
+    expect(front).to_have_count(0)
+    expect(reset).to_have_count(0)
+    step('the view stays the way it is left, through a layer turn and into the next step')
+    goals = 1
     for i in range(1500):
         if page.get_by_role('heading', name='You solved it').count():
             break
