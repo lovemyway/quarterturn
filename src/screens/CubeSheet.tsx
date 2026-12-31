@@ -140,6 +140,14 @@ function Options() {
   )
   return (
     <div className="switches">
+      <div className="choice" role="group" aria-label="Colours">
+        <span>Colours</span>
+        <div className="chips">
+          {([['night', 'Night'], ['day', 'Day'], ['lilac', 'Lilac']] as const).map(([id, name]) => (
+            <button key={id} type="button" aria-pressed={settings.colours === id} onClick={() => progress.getState().set({ colours: id })}>{name}</button>
+          ))}
+        </div>
+      </div>
       {canSpeak && (
         <div className="choice" role="group" aria-label="Read moves aloud">
           <span>Read moves aloud</span>

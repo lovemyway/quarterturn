@@ -4,7 +4,7 @@
   "description": "Learn to solve the cube with your smart cube",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#cbb8f1",
-  "theme_color": "#cbb8f1",
+  "background_color": "#1c2540",
+  "theme_color": "#1c2540",
   "icons": [{ "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
 }

@@ -22,8 +22,8 @@ const HALF = 1.5
 const OTHERS = { 0: [1, 2], 1: [2, 0], 2: [0, 1] } as const
 const AXES = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)] as const
 
-/** The first side a line of sight meets */
-export function grip(eye: Vector3, sight: Vector3): Grip | null {
+/** The first side a line of sight meets. `room` lets a side go on past its edges. */
+function meet(eye: Vector3, sight: Vector3, room: (point: Vector3, axis: Axis, side: number) => boolean): Grip | null {
   let best: { t: number; grip: Grip } | null = null
   for (const axis of [0, 1, 2] as const) {
     const along = sight.getComponent(axis)
@@ -33,9 +33,22 @@ export function grip(eye: Vector3, sight: Vector3): Grip | null {
     const t = (side * HALF - eye.getComponent(axis)) / along
     if (t <= 0 || (best && t >= best.t)) continue
     const point = eye.clone().addScaledVector(sight, t)
-    if (OTHERS[axis].every((o) => Math.abs(point.getComponent(o)) <= HALF)) best = { t, grip: { point, axis, side } }
+    if (room(point, axis, side)) best = { t, grip: { point, axis, side } }
   }
   return best?.grip ?? null
+}
+
+const on = (v: number) => Math.abs(v) <= HALF
+/** The back layer is the smallest one on screen. Fingers that land this far behind its edge still mean it. */
+const BEHIND = 1
+
+/** What a finger takes hold of: the sticker under it, or else the back layer right past the edge */
+export function grip(eye: Vector3, sight: Vector3): Grip | null {
+  const exact = meet(eye, sight, (p, axis) => OTHERS[axis].every((o) => on(p.getComponent(o))))
+  if (exact) return exact
+  const near = meet(eye, sight, (p, axis, side) => side > 0 && axis !== 2 && p.z < 0 && p.z >= -HALF - BEHIND && on(axis === 0 ? p.y : p.x))
+  near?.point.setZ(-HALF)
+  return near
 }
 
 /** The way a finger moves decides between the two layers it could mean. `onScreen` says where a point is, in pixels. */

@@ -1,5 +1,7 @@
 import { Check, ChevronRight } from 'lucide-react'
+import { STEPS } from '../cube/steps'
 import { LESSONS, UNITS } from '../data/lessons'
+import { STEP } from '../data/steps'
 import { useProgress } from '../store/progress'
 import { go } from '../route'
 import { Page, plural } from '../view/ui'
@@ -13,6 +15,8 @@ export function Learn() {
   const due = useProgress((s) => Object.values(s.cards).filter((c) => c.reps > 0 && c.due <= Date.now()).length)
   const next = LESSONS.find((l) => !done[l.id])
   const started = Object.keys(done).length > 0
+  // Before anything else: what all of this is for
+  const plan = !done.plan
 
   // Your own cube, live, on the first screen. Without one there is something to play with.
   const hands = useHands()
@@ -23,24 +27,41 @@ export function Learn() {
       <section className="hero">
         <div className="hero-cube"><CubeView gyro /><Fingers onPress={hands.press} onSpin={hands.spin} />{tip && <p>Swipe a layer to turn it</p>}</div>
         <div>
-          <h2>{next ? next.title : 'The course is done'}</h2>
-          <p>{next ? next.about : 'Keep your algorithms fresh and time your solves.'}</p>
+          <h2>{plan ? 'How a solve works' : next ? next.title : 'The course is done'}</h2>
+          <p>{plan ? 'The goal and the plan, in moving pictures. Nothing to learn yet, just watch.' : next ? next.about : 'Keep your algorithms fresh and time your solves.'}</p>
           <div className="row">
+            {plan && <button type="button" className="primary" onClick={() => go('story-plan')}>Watch</button>}
             {next && (
-              <button type="button" className="primary" onClick={() => go(`lesson-${next.id}`)}>
-                {started ? 'Continue' : 'Start here'}
+              <button type="button" className={plan ? 'second' : 'primary'} onClick={() => go(`lesson-${next.id}`)}>
+                {started ? 'Continue' : plan ? 'Skip to the lessons' : 'Start here'}
               </button>
             )}
-            {due > 0 && (
+            {due > 0 && !plan && (
               <button type="button" className={next ? 'second' : 'primary'} onClick={() => go('review')}>
                 Review {plural(due, 'case')}
               </button>
             )}
-            {!next && due === 0 && <button type="button" className="primary" onClick={() => go('timer')}>Time a solve</button>}
+            {!next && !plan && due === 0 && <button type="button" className="primary" onClick={() => go('timer')}>Time a solve</button>}
           </div>
         </div>
       </section>
       {(started || due > 0) && <TodayCard />}
+      <section className="unit">
+        <h2>Understand it</h2>
+        <p>What every step is for and why its moves work, in moving pictures.</p>
+        <ol>
+          <li>
+            <button type="button" data-done={!!done.plan || undefined} data-next={plan || undefined} onClick={() => go('story-plan')}>
+              <i aria-hidden>{done.plan ? <Check /> : null}</i>
+              <span><b>How a solve works</b>The goal, the plan and one whole solve</span>
+              <ChevronRight aria-hidden />
+            </button>
+          </li>
+        </ol>
+        <div className="chips wrap">
+          {STEPS.map((id) => <button key={id} type="button" onClick={() => go(`story-${id}`)}>{STEP[id].name}</button>)}
+        </div>
+      </section>
       {UNITS.map((unit) => (
         <section className="unit" key={unit.id}>
           <h2>{unit.title}</h2>

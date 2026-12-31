@@ -1,13 +1,16 @@
 /** Watches the real state of your cube and walks you through a whole solve. */
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { next as advise, outline, type Step } from '../cube/coach'
+import { next as advise, outline, stageOf, type Step } from '../cube/coach'
 import { seenFrom, stickerIds, YELLOW_UP, type Hold } from '../cube/hold'
 import { report, shortcuts } from '../cube/tracker'
 import { isSolved, parse, solved, type Cube } from '../cube/moves'
 import { level } from '../cube/schedule'
+import { isStep, STEPS, type StepId } from '../cube/steps'
 import { BY_ID } from '../data/algs'
+import { STEP } from '../data/steps'
+import { goalOf } from '../data/stories'
 import { live } from '../store/live'
-import { progress } from '../store/progress'
+import { progress, useProgress } from '../store/progress'
 import { useLink } from '../bluetooth/link'
 import { usePerform } from '../view/perform'
 import { mixOnScreen } from '../view/hands'
@@ -15,12 +18,13 @@ import { cubeScene } from '../view/scene'
 import { Pad } from '../view/Pad'
 import { Strip } from '../view/Strip'
 import { Now as Card } from '../view/Now'
-import { holdText, Session } from '../view/ui'
+import { Explain, holdText, Session } from '../view/ui'
 import { go, leave } from '../route'
 import { currentBox, Method } from './Method'
 import { Chapters, useMethodSwitch, useMixing, useReplan } from './replan'
 import { Shortest } from './Shortest'
 import { sound } from '../sound'
+import { hush, tell } from '../voice'
 
 interface Now {
   n: number
@@ -33,12 +37,20 @@ export function Guided({ onEnd }: { onEnd?: () => void }) {
   const [now, setNow] = useState<Now>(() => ({ n: 0, core: live.cube, hold: YELLOW_UP }))
   const refresh = useCallback((hold?: Hold) => setNow((old) => ({ n: old.n + 1, core: live.cube, hold: hold ?? old.hold })), [])
 
+  const met = useProgress((s) => s.met)
+
   // Connecting, or a state that arrives without turns
   useEffect(() => live.onJump(() => refresh()), [refresh])
 
   if (isSolved(now.core)) return <Finished linked={linked} started={now.n > 0} onScramble={() => refresh(YELLOW_UP)} onEnd={onEnd} />
   // Read per plan: choosing another method starts a new one
-  if (progress.getState().settings.method === 'shortest') return <Shortest key={now.n} core={now.core} hold={now.hold} onAgain={refresh} />
+  const { method } = progress.getState().settings
+  if (method === 'shortest') return <Shortest key={now.n} core={now.core} hold={now.hold} onAgain={refresh} />
+  // What a step is for comes before its first moves, once
+  const stage = stageOf(now.core)
+  if (method === 'beginner' && isStep(stage) && !met[stage]) {
+    return <Goal key={stage} id={stage} onNext={() => { progress.getState().meet(stage); refresh() }} />
+  }
   return <Advice key={now.n} now={now} onDone={refresh} />
 }
 
@@ -54,6 +66,44 @@ function roundOf(step: Step, hold: Hold): number | null {
 
 const LOST = 'That is a different way. Take the turns back, or rest for a moment and the coach plans again from here.'
 
+/** The first time a step comes up in a solve: what it should look like in the end, and why */
+function Goal({ id, onNext }: { id: StepId; onNext: () => void }) {
+  const linked = useLink((s) => s.status === 'on')
+  const { name, goal, why } = STEP[id]
+  useEffect(() => {
+    const scene = cubeScene()
+    const { cube, dim } = goalOf(id)
+    scene?.show(cube)
+    scene?.focus(dim)
+    // White is at the bottom
+    if (scene) scene.below = id === 'cross' || id === 'corners'
+    return () => {
+      if (scene) scene.below = false
+    }
+  }, [id])
+  useEffect(() => {
+    tell(`${name}. ${goal} ${why}`)
+    return hush
+  }, [name, goal, why])
+  useEffect(() => live.onCircle(onNext), [onNext])
+  const at = STEPS.indexOf(id)
+  return (
+    <Session title={name} back="solve" talks over={<p className="tally">This is what it looks like in the end</p>}
+      parts={<ol className="stages" aria-label={`Step ${at + 1} of ${STEPS.length}`}>{STEPS.map((s, i) => <li key={s} data-state={i < at ? 'past' : i === at ? 'now' : undefined} />)}</ol>}>
+      <div className="step">
+        <h2>Step {at + 1} of {STEPS.length}: {name}</h2>
+        <p>{goal}</p>
+        <p className="fine">{why}</p>
+        <div className="foot">
+          <button type="button" className="primary" onClick={onNext}>Go on</button>
+          <button type="button" className="second" onClick={() => go(`story-${id}`)}>See examples</button>
+        </div>
+        {linked && <small className="center">or turn any face a full circle</small>}
+      </div>
+    </Session>
+  )
+}
+
 function Advice({ now, onDone }: { now: Now; onDone: (hold?: Hold) => void }) {
   const [box] = useState(currentBox)
   const [step] = useState(() => advise(now.core, now.hold, box))
@@ -62,7 +112,6 @@ function Advice({ now, onDone }: { now: Now; onDone: (hold?: Hold) => void }) {
   const chapters = useMemo(() => outline(box), [box])
   const at = Math.max(0, chapters.findIndex((c) => c.stages.includes(step.stage)))
   const teaches = step.teaches ? BY_ID.get(step.teaches) : undefined
-  const last = step.stage === 'oll' || step.stage === 'pll' || step.stage === 'pairs'
 
   // What you remember is asked, not told
   const [hidden] = useState(() => {
@@ -100,6 +149,8 @@ function Advice({ now, onDone }: { now: Now; onDone: (hold?: Hold) => void }) {
   )
   const lost = useReplan(perform.undo.length, choosing, again)
   const shown = perform.moves.join() === moves.join() ? parts : [[...perform.moves]]
+  // The examples of the cross come down from the daisy
+  const explained = !choosing && isStep(step.stage) && !(step.stage === 'cross' && box.direct) ? step.stage : null
   return (
     <Session title={chapters[at].name} back="solve" parts={<Chapters list={chapters} at={at} />}
       talks over={<p className="tally">{holdText(perform.hold ?? now.hold)}</p>}>
@@ -131,8 +182,9 @@ function Advice({ now, onDone }: { now: Now; onDone: (hold?: Hold) => void }) {
           </>
         )}
         <div className="foot quiet">
-          {!choosing && !secret && teaches && (
-            <button type="button" onClick={() => go(`case-${teaches.id}`)}>{last ? `Practise ${teaches.name}` : 'Practise this one'}</button>
+          {explained && <Explain id={explained} />}
+          {!choosing && !secret && !explained && teaches && (
+            <button type="button" onClick={() => go(`case-${teaches.id}`)}>Practise {teaches.name}</button>
           )}
           {!choosing && step.stage === 'cross' && box.direct && <button type="button" onClick={() => go('cross-plan')}>Practise crosses</button>}
           <button type="button" onClick={toggle}>{choosing ? 'Back to the solve' : 'Change method'}</button>

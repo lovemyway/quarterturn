@@ -6,7 +6,7 @@ import { grip, named, pull } from '../src/view/swipe'
 const AXES = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)]
 
 /** The cube looked at like in the app, turned a little further by `yaw` and `pitch` */
-function stage(yaw = 0.56, pitch = 0.5) {
+function stage(yaw = 0.7, pitch = 0.62) {
   const camera = new PerspectiveCamera(26, 1, 1, 40)
   camera.position.set(0, 0, 12)
   camera.updateMatrixWorld()
@@ -41,8 +41,23 @@ describe('turning layers with a finger', () => {
     expect(touch(-185, 0)).toBeNull()
   })
 
+  it('takes the back layer for fingers just behind it, and only that one', () => {
+    // given
+    const { onScreen, touch } = stage()
+    // then: past the far edge of the top and of the right side
+    for (const p of [[-1, 1.5, -1.9], [0, 1.5, -1.9], [1, 1.5, -1.9], [1.5, 1, -1.9], [1.5, -1, -1.9]]) {
+      const found = touch(...onScreen(new Vector3(...p)))
+      expect(found?.point.z, p.join()).toBeCloseTo(-1.5)
+      expect([0, 1]).toContain(found?.axis)
+    }
+    // Beside the front there is room to take the whole cube
+    for (const p of [[-1.9, 0, 1.5], [0, -1.9, 1.5], [1.5, -1.9, 0], [-1.9, 1.5, 0], [0, 1.5, -2.6]]) {
+      expect(touch(...onScreen(new Vector3(...p))), p.join()).toBeNull()
+    }
+  })
+
   it('turns the layer so that the sticker goes where the finger goes', () => {
-    for (const [yaw, pitch] of [[0.56, 0.5], [0.2, 0.9], [-0.5, 0.3]]) {
+    for (const [yaw, pitch] of [[0.7, 0.62], [0.56, 0.5], [0.2, 0.9], [-0.5, 0.3]]) {
       const { onScreen, touch } = stage(yaw, pitch)
       for (let x = -90; x <= 90; x += 15) for (let y = -90; y <= 90; y += 15) for (let a = 0; a < 12; a++) {
         const at = touch(x, y)

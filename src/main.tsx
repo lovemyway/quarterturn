@@ -3,6 +3,9 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { reconnectKnown } from './bluetooth/link'
+import { dress } from './look'
+
+dress()
 
 createRoot(document.getElementById('app')!).render(
   <StrictMode>

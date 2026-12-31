@@ -28,27 +28,71 @@ with sync_playwright() as p:
             until()
         cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
 
+    def two(x, y, u, v, dx, dy, steps=8):
+        """Two fingers that move together"""
+        box = page.locator('.cube canvas').bounding_box()
+        size = min(box['width'], box['height'])
+        at = lambda k: [{'id': i, 'x': box['x'] + box['width'] / 2 + (a + dx * k) * size, 'y': box['y'] + box['height'] / 2 + (b + dy * k) * size}
+                        for i, (a, b) in enumerate(((x, y), (u, v)))]
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': at(0)[:1]})
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': at(0)})
+        for i in range(1, steps + 1):
+            cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': at(i / steps)})
+            page.wait_for_timeout(12)
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+
     # From one sticker to another: on the front for its columns and rows, on the top for F and B
     FRONT = {
-        'R': (0.01, 0.342, 0.001, -0.345),
-        "R'": (0.011, -0.003, -0.001, 0.345),
-        'L': (-0.324, -0.103, 0.026, 0.326),
-        "L'": (-0.298, 0.223, -0.026, -0.326),
-        'U': (0.011, -0.003, -0.335, -0.1),
-        "U'": (-0.324, -0.103, 0.335, 0.1),
-        'D': (-0.298, 0.223, 0.308, 0.119),
-        "D'": (0.01, 0.342, -0.308, -0.119),
-        'M': (-0.164, -0.055, 0.014, 0.335),
-        "M'": (-0.15, 0.28, -0.014, -0.335),
-        'F': (-0.268, -0.227, 0.335, 0.087),
-        "F'": (0.067, -0.139, -0.335, -0.087),
-        'B': (0.255, -0.272, -0.31, -0.067),
-        "B'": (-0.054, -0.339, 0.31, 0.067),
+        'R': (-0.041, 0.379, -0.005, -0.327),
+        "R'": (-0.046, 0.052, 0.005, 0.327),
+        'L': (-0.357, -0.108, 0.036, 0.313),
+        "L'": (-0.322, 0.206, -0.036, -0.313),
+        'U': (-0.046, 0.052, -0.311, -0.16),
+        "U'": (-0.357, -0.108, 0.311, 0.16),
+        'D': (-0.322, 0.206, 0.281, 0.173),
+        "D'": (-0.041, 0.379, -0.281, -0.173),
+        'M': (-0.21, -0.032, 0.022, 0.32),
+        "M'": (-0.188, 0.288, -0.022, -0.32),
+        'F': (-0.29, -0.237, 0.318, 0.145),
+        "F'": (0.028, -0.092, -0.318, -0.145),
+        'B': (0.285, -0.261, -0.307, -0.115),
+        "B'": (-0.022, -0.376, 0.307, 0.115),
     }
     line = lambda: [m.replace('’', "'") for m in (page.locator('.move').all_inner_texts() or page.locator('.now > button').all_inner_texts())]
     slipped = lambda: page.locator('.undo, .now[data-kind=back]').count()
     shot = lambda name: page.screenshot(path=f'{SHOTS}/touch-{name}.png')
     step = lambda name: print('ok  ', name)
+
+    # ---------------------------------------------------------------- the first thing there is: how a solve works
+    page.goto(URL)
+    page.get_by_role('button', name='Watch', exact=True).click()
+    pictures = 1
+    while page.get_by_role('button', name='Next', exact=True).count():
+        page.wait_for_timeout(250)
+        page.get_by_role('button', name='Next', exact=True).click()
+        pictures += 1
+    page.get_by_role('button', name='Previous picture').click()
+    page.get_by_role('button', name='Pause').click()
+    page.get_by_role('button', name='The goal').click()
+    expect(page.get_by_role('heading', name='This is where you want to go')).to_be_visible()
+    page.get_by_role('button', name='What now').click()
+    page.get_by_role('button', name='Got it').click()
+    expect(page.get_by_role('button', name='Watch', exact=True)).to_have_count(0)
+    step(f'the plan in {pictures} pictures, then the lessons come first')
+    for name in ('Daisy', 'Twist corners'):
+        page.get_by_role('button', name=name, exact=True).click()
+        while page.get_by_role('button', name='Next', exact=True).count():
+            page.get_by_role('button', name='Next', exact=True).click()
+        page.get_by_role('button', name='Done').click()
+    page.get_by_role('button', name='Twist corners', exact=True).click()
+    page.get_by_role('group', name='Go to').get_by_role('button').last.click()
+    while page.get_by_role('button', name='Next', exact=True).count():
+        page.get_by_role('button', name='Next', exact=True).click()
+    page.get_by_role('button', name='Practise').click()
+    expect(page.get_by_role('button', name='What do I look for?')).to_be_visible(timeout=3000)
+    page.get_by_role('button', name='Explain this step').click()
+    expect(page.get_by_role('heading', name='The last corners turn yellow up')).to_be_visible()
+    step('one step explained, practised and explained again')
 
     # ---------------------------------------------------------------- lesson: the swipe has to be the move that is asked for
     page.goto(URL + '#lesson-right-top')
@@ -114,6 +158,18 @@ with sync_playwright() as p:
     swipe(*FRONT['R'][:2], 0, -0.17, until=lambda: (page.wait_for_timeout(120), shot('held')))
     page.wait_for_timeout(300)
     shot('play')
+    # The back layer from just behind its edge, where its stickers are small
+    swipe(0.393, -0.332, -0.301, -0.103)
+    expect(page.locator('.now strong')).to_have_text('Back, its top to the left')
+    swipe(0.465, -0.218, -0.043, 0.302)
+    expect(page.locator('.now strong')).to_have_text('Back, its top to the right')
+    # Two fingers take the whole cube, wherever they land
+    was = page.get_by_text(re.compile('quarter turns? so far')).inner_text()
+    before = page.locator('.cube canvas').screenshot()
+    two(-0.1, 0, 0.1, 0.1, -0.45, 0)
+    page.wait_for_timeout(700)
+    assert page.locator('.cube canvas').screenshot() != before, 'two fingers did not turn the cube'
+    assert page.get_by_text(re.compile('quarter turns? so far')).inner_text() == was, 'two fingers turned a layer'
     # Whole cube around, then everything back one by one
     before = page.locator('.cube canvas').screenshot()
     swipe(0.42, 0.42, -0.45, 0, until=lambda: page.wait_for_timeout(150))
@@ -167,15 +223,25 @@ with sync_playwright() as p:
     # ---------------------------------------------------------------- guided, timed, one step and the cross, all without hands
     page.goto(URL + '#guided')
     page.get_by_role('button', name='Mix it up').click()
-    page.locator('.now').wait_for(timeout=5000)
+    page.get_by_role('button', name='Go on').wait_for(timeout=5000)
+    shot('goal')
+    # What the step is for, in moving pictures, and back to the same solve
+    page.get_by_role('button', name='See examples').click()
+    expect(page.get_by_role('button', name='Next', exact=True)).to_be_visible()
+    page.get_by_role('button', name='Close').click()
+    goals = 0
     for i in range(1500):
         if page.get_by_role('heading', name='You solved it').count():
             break
+        if page.get_by_role('button', name='Go on').count():
+            page.get_by_role('button', name='Go on').click(timeout=2000)
+            goals += 1
         if page.locator('.now > button').count():
             page.locator('.now > button').click(timeout=2000)
         page.wait_for_timeout(30)
     expect(page.get_by_role('heading', name='You solved it')).to_be_visible(timeout=3000)
-    step('guided solve')
+    assert goals >= 5, goals
+    step(f'guided solve, {goals} steps explained on the way')
 
     page.goto(URL + '#timer')
     page.get_by_role('button', name='No cube at hand? Solve on screen').click()

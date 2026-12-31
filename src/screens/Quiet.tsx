@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { headway, next as advise, outline, stageOf, type Step } from '../cube/coach'
 import { between, seenFrom, stickerIds, toView, YELLOW_UP, type Hold } from '../cube/hold'
 import { invert, isSolved, simplify, type Cube, type Move } from '../cube/moves'
-import { past, seated, stepOf, type StepId } from '../cube/steps'
+import { isStep, past, seated, stepOf, type StepId } from '../cube/steps'
 import { BEGINNER } from '../cube/toolbox'
 import { shortcuts } from '../cube/tracker'
 import { about } from '../data/steps'
@@ -16,7 +16,7 @@ import { cubeScene } from '../view/scene'
 import { usePerform } from '../view/perform'
 import { Now } from '../view/Now'
 import { Pad } from '../view/Pad'
-import { holdText, plural, Session } from '../view/ui'
+import { Explain, holdText, plural, Session } from '../view/ui'
 import { currentBox } from './Method'
 import { Chapters, useReplan } from './replan'
 
@@ -215,7 +215,7 @@ export function Quiet({ title, back, until, tally, onDone, foot }: Props) {
             </>
           )}
           <Pad onPress={over ? ignore : hands.press} onSpin={hands.spin} />
-          {foot}
+          {foot ?? (level > 0 && lost.length === 0 && isStep(stage) && <div className="foot quiet"><Explain id={stage} /></div>)}
         </div>
       )}
     </Session>

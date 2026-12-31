@@ -43,7 +43,10 @@ export interface Daily {
   done: number
 }
 
+export type Colours = 'night' | 'day' | 'lilac'
+
 export interface Settings {
+  colours: Colours
   sound: boolean
   /** Says the next move, in words to follow with the hands or by its letter */
   voice: 'off' | 'words' | 'letters'
@@ -69,6 +72,8 @@ interface Data {
   days: Record<string, Day>
   solves: Solve[]
   steps: Record<string, StepRecord>
+  /** Steps whose goal has been explained in a solve */
+  met: Record<string, true>
   daily: Daily | null
   memory: number
   /** Turns the crosses in the cross drill need */
@@ -86,6 +91,7 @@ interface Actions {
   remember(length: number): void
   level(cross: number): void
   step(id: string, help: number): void
+  meet(id: string): void
   schedule(daily: Daily): void
   addSolve(solve: Solve): void
   removeSolve(id: string): void
@@ -95,9 +101,9 @@ interface Actions {
 }
 
 const EMPTY: Data = {
-  cards: {}, lessons: {}, reading: {}, days: {}, solves: [], steps: {}, daily: null, memory: 3, cross: 2,
+  cards: {}, lessons: {}, reading: {}, days: {}, solves: [], steps: {}, met: {}, daily: null, memory: 3, cross: 2,
   settings: {
-    sound: true, voice: 'off', swiped: false, pace: 420, arrows: true, gyro: true,
+    colours: 'night', sound: true, voice: 'off', swiped: false, pace: 420, arrows: true, gyro: true,
     method: 'beginner', sets: ['f2l', 'oll2', 'pll2'], direct: false, blind: true,
   },
 }
@@ -137,8 +143,8 @@ const safe: StateStorage = {
 let pendingTurns = 0
 let timer: ReturnType<typeof setTimeout> | undefined
 
-const data = ({ cards, lessons, reading, days, solves, steps, daily, memory: length, cross, settings }: Data): Data => ({
-  cards, lessons, reading, days, solves, steps, daily, memory: length, cross, settings,
+const data = ({ cards, lessons, reading, days, solves, steps, met, daily, memory: length, cross, settings }: Data): Data => ({
+  cards, lessons, reading, days, solves, steps, met, daily, memory: length, cross, settings,
 })
 
 export const progress = createStore<Data & Actions>()(
@@ -177,6 +183,7 @@ export const progress = createStore<Data & Actions>()(
           const need = old ? old.need * 0.6 + help * 0.4 : help
           set({ steps: { ...get().steps, [id]: { done: (old?.done ?? 0) + 1, need, at: Date.now() } }, ...day({ reps: 1 }) })
         },
+        meet: (id) => set({ met: { ...get().met, [id]: true } }),
         schedule: (daily) => set({ daily }),
         addSolve: (solve) => set({ solves: [...get().solves, solve].slice(-500) }),
         removeSolve: (id) => set({ solves: get().solves.filter((s) => s.id !== id) }),

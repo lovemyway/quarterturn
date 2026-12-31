@@ -56,6 +56,12 @@ function say(text: string) {
   speechSynthesis.speak(line)
 }
 
+/** A longer text, read as a whole */
+export function tell(text: string) {
+  hush()
+  if (canSpeak && progress.getState().settings.voice !== 'off') timer = setTimeout(() => say(text), 200)
+}
+
 /** Fast hands do not wait for words: only what is still due a moment later is said */
 export function instruct(line: Line) {
   hush()

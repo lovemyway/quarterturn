@@ -17,9 +17,12 @@ export const PAINT: Record<Face, string> = {
   U: '#ffffff', R: '#e0202b', F: '#12a84f', D: '#ffd60a', L: '#ff7a00', B: '#1464e6',
 }
 const BODY = '#17101f'
-const DIM = '#8b83a1'
+const DIM = '#868ca0'
 
 const REST = { yaw: 0.56, pitch: 0.5 }
+/** For fingers the top and the right side have to be bigger. Seen like this the back layers get half as much room again. */
+const REACH_IN = { yaw: 0.7, pitch: 0.62 }
+const BELOW = { yaw: 0.56, pitch: -0.62 }
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2)
 
@@ -127,7 +130,7 @@ export class CubeScene {
   private readonly arrowPaint = new MeshBasicMaterial({ color: '#6a32c9' })
   private readonly backPaint = new MeshBasicMaterial({ color: '#b81f2b' })
   private readonly edgePaint = new MeshBasicMaterial({ color: '#ffffff' })
-  private readonly veil = new Color('#cbb8f1')
+  private readonly veil = new Color('#1c2540')
   private readonly mist = new Color('#ffffff')
   private cue: Cue | null = null
   /** Where the push has brought the layer, in radians */
@@ -143,9 +146,11 @@ export class CubeScene {
   private started = 0
   private frame = 0
   private look = { ...REST }
-  private drag: { x: number; y: number; yaw: number; pitch: number } | null = null
+  private drag: { id: number; x: number; y: number; yaw: number; pitch: number } | null = null
   private orientation: Quaternion | null = null
-  touch: Touch | null = null
+  private hands: Touch | null = null
+  private forHands = false
+  private under = false
   private finger: { id: number; x: number; y: number; at: number; grip: Grip } | null = null
   private held: Held | null = null
   private readonly observer: ResizeObserver
@@ -219,11 +224,12 @@ export class CubeScene {
     this.observer.observe(host)
     this.orientation = null
     this.body.quaternion.identity()
-    this.look = { ...REST }
+    this.look = { ...this.rest }
     this.resize()
   }
 
   unmount(host: HTMLElement) {
+    this.under = false
     this.observer.unobserve(host)
     if (this.canvas.parentElement === host) this.canvas.remove()
     this.clear()
@@ -239,7 +245,8 @@ export class CubeScene {
     this.renderer.setSize(w, h, false)
     this.camera.aspect = w / h
     // Fit the cube, with room for the arrow, into the shorter side
-    const reach = 2.8
+    this.forHands = this.hands !== null
+    const reach = this.forHands ? 2.65 : 2.8
     const half = Math.tan((this.camera.fov * Math.PI) / 360)
     const distance = reach / half / Math.min(1, this.camera.aspect)
     this.camera.position.set(0, 0, distance)
@@ -249,6 +256,26 @@ export class CubeScene {
   }
 
   // -------------------------------------------------------------- what to show
+
+  /** Who takes the turns that fingers make. Null when nobody does. */
+  get touch(): Touch | null {
+    return this.hands
+  }
+
+  set touch(touch: Touch | null) {
+    this.hands = touch
+    this.wake()
+  }
+
+  /** Look at the bottom for a while */
+  set below(below: boolean) {
+    this.under = below
+    this.wake()
+  }
+
+  private get rest() {
+    return this.under ? BELOW : this.hands ? REACH_IN : REST
+  }
 
   get state(): Cube {
     return this.cube
@@ -430,10 +457,12 @@ export class CubeScene {
     this.last = now
     let busy = this.advance(now)
 
+    // One pair of hands may have taken over from another in the meantime. Only the difference matters.
+    if (this.forHands !== (this.hands !== null)) this.resize()
     if (!this.drag) {
       const k = 1 - Math.exp(-dt / 110)
-      const dy = REST.yaw - this.look.yaw
-      const dp = REST.pitch - this.look.pitch
+      const dy = this.rest.yaw - this.look.yaw
+      const dp = this.rest.pitch - this.look.pitch
       if (Math.abs(dy) + Math.abs(dp) > 0.002) {
         this.look.yaw += dy * k
         this.look.pitch += dp * k
@@ -546,14 +575,19 @@ export class CubeScene {
   }
 
   private readonly grab = (e: PointerEvent) => {
-    // A second finger does not start anything new
-    if (this.finger || this.drag) return
+    if (this.drag || (this.finger && this.finger.id === e.pointerId)) return
+    // Two fingers mean the whole cube, wherever they are
+    const second = this.finger !== null
+    if (second) {
+      this.finger = null
+      if (this.held) this.held.free = true
+    }
     try {
       this.canvas.setPointerCapture(e.pointerId)
     } catch {
       /* works without, as long as the finger stays on the picture */
     }
-    if (this.touch) {
+    if (this.touch && !second) {
       this.finish()
       const at = this.gripAt(e)
       if (at) {
@@ -561,12 +595,12 @@ export class CubeScene {
         return
       }
     }
-    this.drag = { x: e.clientX, y: e.clientY, yaw: this.look.yaw, pitch: this.look.pitch }
+    this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw: this.look.yaw, pitch: this.look.pitch }
   }
 
   private readonly pull = (e: PointerEvent) => {
     if (this.finger) return this.swipe(e)
-    if (!this.drag) return
+    if (this.drag?.id !== e.pointerId) return
     const size = Math.max(200, this.canvas.clientHeight)
     this.look.yaw = this.drag.yaw - ((e.clientX - this.drag.x) / size) * 3.6
     this.look.pitch = Math.max(-1.45, Math.min(1.45, this.drag.pitch + ((e.clientY - this.drag.y) / size) * 3.6))
@@ -609,9 +643,9 @@ export class CubeScene {
       if (this.queue.length === 0) held.free = true
       return this.wake()
     }
-    if (!drag) return
+    if (drag?.id !== e.pointerId) return
     this.drag = null
-    const far = (REST.yaw - this.look.yaw) / QUARTER
+    const far = (this.rest.yaw - this.look.yaw) / QUARTER
     const quarters = Math.sign(far) * Math.floor(Math.abs(far) + 0.65)
     if (this.touch?.spin && quarters % 4 !== 0 && e.type === 'pointerup') {
       // To the right is y’. The picture stays as it is: what was turned by looking is now turned for real.

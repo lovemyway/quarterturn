@@ -10,6 +10,7 @@ import { useProgress } from '../store/progress'
 export function CubeView({ gyro = false }: { gyro?: boolean }) {
   const host = useRef<HTMLDivElement>(null)
   const wanted = useProgress((s) => s.settings.gyro)
+  const colours = useProgress((s) => s.settings.colours)
   const linked = useLink((s) => s.status === 'on')
 
   useEffect(() => {
@@ -18,11 +19,16 @@ export function CubeView({ gyro = false }: { gyro?: boolean }) {
     if (!scene || !el) return
     scene.colours(YELLOW_UP)
     scene.mount(el)
-    const style = getComputedStyle(el)
-    const colour = (name: string) => style.getPropertyValue(name).trim()
-    scene.dress({ arrow: colour('--arrow'), back: colour('--arrow-back'), edge: colour('--arrow-edge'), veil: colour('--veil'), mist: colour('--mist') })
     return () => scene.unmount(el)
   }, [])
+
+  useEffect(() => {
+    const scene = cubeScene()
+    if (!scene || !host.current) return
+    const style = getComputedStyle(host.current)
+    const colour = (name: string) => style.getPropertyValue(name).trim()
+    scene.dress({ arrow: colour('--arrow'), back: colour('--arrow-back'), edge: colour('--arrow-edge'), veil: colour('--veil'), mist: colour('--mist') })
+  }, [colours])
 
   useEffect(() => {
     const scene = cubeScene()

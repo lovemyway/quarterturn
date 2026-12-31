@@ -10,6 +10,7 @@ import { Guided } from './screens/Guided'
 import { Own } from './screens/Own'
 import { Play } from './screens/Play'
 import { StepDrill } from './screens/StepDrill'
+import { Story } from './screens/Story'
 import { Today } from './screens/Today'
 import { Learn } from './screens/Learn'
 import { Lesson } from './screens/Lesson'
@@ -58,6 +59,7 @@ function screen(route: string): ReactNode {
   const [kind, id] = [route.slice(0, cut), route.slice(cut + 1)]
   if (kind === 'lesson') return <Lesson id={id} />
   if (kind === 'set') return <SetPage id={id} />
+  if (kind === 'story' && (id === 'plan' || isStep(id))) return <Story id={id} />
   if (kind === 'step' && isStep(id)) return <StepDrill id={id} />
   if (kind === 'replay') return <Replay id={id} />
   if (BY_ID.has(id)) {

@@ -1,7 +1,7 @@
 /*
-  Lilac is the one strong colour a cube does not have, so it can fill the screen
-  without ever being mistaken for a sticker. Rubik, the typeface, was drawn for a
-  Rubik's Cube exhibition: every letter fits on a cubie.
+  The cube is the most colourful thing on the screen, so everything around it stays quiet.
+  Violet is the one strong colour a cube does not have. It means one thing only: do this now.
+  Rubik, the typeface, was drawn for a Rubik's Cube exhibition: every letter fits on a cubie.
 */
 @font-face {
   font-family: Rubik;
@@ -12,6 +12,59 @@
 
 :root {
   color-scheme: light dark;
+  --stage: light-dark(#dfe4ec, #252b3b);
+  --paper: light-dark(#ffffff, #12151e);
+  --soft: light-dark(#eef1f6, #1f2432);
+  --line: light-dark(#d9dee8, #353c4f);
+  --ink: light-dark(#171b2b, #f1f3fa);
+  --mute: light-dark(#596176, #a6aec3);
+  --grape: light-dark(#5f2bd6, #b79dff);
+  --on-ink: light-dark(#ffffff, #12151e);
+  --good: light-dark(#0b7a45, #5fd698);
+  --bad: light-dark(#b81f2b, #ff8f92);
+  --arrow: #5b21c4;
+  --arrow-back: #b81f2b;
+  --arrow-edge: #ffffff;
+  /* For the 3D picture, which cannot read light-dark() */
+  --veil: #dfe4ec;
+  --mist: #f7f8fb;
+  --art-body: #17101f;
+  --art-dim: light-dark(#9aa2b4, #666f86);
+  --art-line: light-dark(#171b2b55, #ffffff22);
+  --l1: light-dark(#d9d0f5, #3f3768);
+  --l2: light-dark(#af95ec, #6f55b4);
+  --l3: light-dark(#8259dd, #987be8);
+  --l4: light-dark(#5320bd, #cdbcff);
+  --side: max(20px, env(safe-area-inset-left), env(safe-area-inset-right));
+}
+:root[data-theme='light'] { color-scheme: light }
+:root[data-theme='dark'] { color-scheme: dark }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --veil: #252b3b; --mist: #252b3b } }
+:root[data-theme='dark'] { --veil: #252b3b; --mist: #252b3b }
+
+/* A dark room for the cube, in daylight as well */
+:root[data-colours='night'] {
+  --stage: light-dark(#1c2540, #1c2540);
+  --paper: light-dark(#ffffff, #0d111d);
+  --soft: light-dark(#edf0f8, #1a2135);
+  --line: light-dark(#d8deec, #313a55);
+  --ink: light-dark(#141c33, #f0f3fc);
+  --mute: light-dark(#566079, #a2acc8);
+  --on-ink: light-dark(#ffffff, #0d111d);
+  --veil: #1c2540;
+  --mist: #1c2540;
+}
+:root[data-colours='night'] :is(.top, .hero, .due, .session > header, .session > .stage) {
+  --ink: #f0f3fc;
+  --on-ink: #141c33;
+  --mute: #a9b3cf;
+  --grape: #b79dff;
+  color: var(--ink);
+}
+:root[data-colours='night'] :is(.hero, .due) .second { background: #ffffff1f }
+:root[data-colours='night'] .cube-button { --ink: light-dark(#141c33, #f0f3fc); --grape: light-dark(#5f2bd6, #b79dff); color: var(--ink) }
+
+:root[data-colours='lilac'] {
   --stage: light-dark(#cbb8f1, #35215a);
   --paper: light-dark(#ffffff, #170d25);
   --soft: light-dark(#f0eafb, #2a1b41);
@@ -20,26 +73,11 @@
   --mute: light-dark(#66557c, #b7a8cd);
   --grape: light-dark(#6a32c9, #bd9bff);
   --on-ink: light-dark(#ffffff, #1c0f2d);
-  --good: light-dark(#0b7a45, #5fd698);
-  --bad: light-dark(#b81f2b, #ff8f92);
-  --arrow: #5b21c4;
-  --arrow-back: #b81f2b;
-  --arrow-edge: #ffffff;
   --veil: #cbb8f1;
   --mist: #f4eeff;
-  --art-body: #17101f;
-  --art-dim: light-dark(#a79dbb, #6d6282);
-  --art-line: light-dark(#26123a55, #ffffff22);
-  --l1: light-dark(#dccdf8, #4a3470);
-  --l2: light-dark(#b797f0, #7551b8);
-  --l3: light-dark(#8a57dd, #9d78ea);
-  --l4: light-dark(#5a22b8, #d2bcff);
-  --side: max(20px, env(safe-area-inset-left), env(safe-area-inset-right));
 }
-:root[data-theme='light'] { color-scheme: light }
-:root[data-theme='dark'] { color-scheme: dark }
-@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --veil: #35215a; --mist: #35215a } }
-:root[data-theme='dark'] { --veil: #35215a; --mist: #35215a }
+@media (prefers-color-scheme: dark) { :root[data-colours='lilac']:not([data-theme='light']) { --veil: #35215a; --mist: #35215a } }
+:root[data-colours='lilac'][data-theme='dark'] { --veil: #35215a; --mist: #35215a }
 
 * { box-sizing: border-box; min-width: 0 }
 [hidden] { display: none !important }
@@ -115,6 +153,7 @@ nav button[aria-current] { color: var(--ink); background: var(--soft) }
 .hero { background: var(--stage); margin-top: 0 !important; padding-bottom: 24px }
 .hero-cube { position: relative; height: min(40dvh, 330px); margin-inline: calc(-1 * var(--side)) }
 .hero .hero-cube > p { position: absolute; inset: auto 0 0; margin: 0; max-width: none; text-align: center; font-size: 15px; font-weight: 500; pointer-events: none }
+.hero-cube:has(> p) .cube { inset: 0 0 24px }
 .hero h2 { font-size: 32px; font-weight: 700 }
 .hero p { font-size: 17px; margin: 6px 0 16px }
 .hero .second { background: var(--paper) }
@@ -235,7 +274,8 @@ nav button[aria-current] { color: var(--ink); background: var(--soft) }
 .clock { max-width: none; text-align: center; font-weight: 700; font-size: clamp(60px, 19vw, 96px); line-height: 1; font-variant-numeric: tabular-nums }
 
 .stages { position: absolute; inset: auto 16px 0; display: flex; gap: 4px }
-.stages li { flex: 1; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 18%, transparent) }
+.stages li { flex: 1; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 18%, transparent); overflow: hidden }
+.stages li i { display: block; height: 100%; background: var(--grape); transition: width .25s }
 .stages [data-state='past'] { background: var(--ink) }
 .stages [data-state='now'] { background: var(--grape) }
 
@@ -323,6 +363,15 @@ input[type='radio'], input[type='checkbox'] { width: 22px; height: 22px; accent-
 .method .switch { border: 0; gap: 16px }
 .method .switch span { color: var(--ink); font-size: 16px }
 .method > p { font-size: 15px; padding: 2px 0 8px }
+.chips.wrap { flex-wrap: wrap; margin: 12px 0 0; padding: 0; overflow: visible }
+.square { flex: none !important; width: 52px; padding: 0; display: grid; place-items: center }
+.square:disabled { opacity: .4 }
+/* Every picture gets the same room, so the cube stays the same size */
+.telling { display: grid; gap: inherit; align-content: start }
+@media (min-height: 700px) { .telling { min-height: 212px } }
+/* On a low screen the text scrolls, the buttons do not */
+.story > .foot:not(.quiet) { position: sticky; bottom: 0; z-index: 1; padding-block: 8px; margin-block: -8px; background: var(--paper); box-shadow: 0 36px var(--paper) }
+.story > .foot ~ * { position: relative; z-index: 2 }
 .method .chips { flex-wrap: wrap; margin: 4px 0 8px; padding: 0; overflow: visible }
 
 .came-up h3 { margin: 4px 0 6px }
@@ -440,4 +489,11 @@ input:not([type]), textarea { width: 100%; padding: 13px 14px; border-radius: 13
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important }
+}
+
+/* The narrowest phones */
+@media (max-width: 350px) {
+  .top h1 { font-size: 22px }
+  .cube-button { padding-inline: 11px; font-size: 14px }
+  nav button { font-size: 10.5px }
 }

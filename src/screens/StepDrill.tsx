@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { seenFrom, toView, YELLOW_UP } from '../cube/hold'
 import type { Cube, Move } from '../cube/moves'
+import { stageOf } from '../cube/coach'
 import { clockText } from '../cube/splits'
 import { detour, setUp, type StepId } from '../cube/steps'
 import { shortcuts } from '../cube/tracker'
@@ -14,7 +15,7 @@ import { cubeScene } from '../view/scene'
 import { usePerform } from '../view/perform'
 import { Now } from '../view/Now'
 import { Pad } from '../view/Pad'
-import { holdText, plural, Session } from '../view/ui'
+import { Explain, holdText, plural, Session } from '../view/ui'
 import { Quiet, type Outcome } from './Quiet'
 import { useReplan } from './replan'
 import type { Limited } from './Notation'
@@ -23,7 +24,8 @@ const helped = ({ help }: Outcome) => Object.values(help).some((h) => h > 0)
 
 export function StepDrill({ id, limit = Infinity, onEnd }: { id: StepId } & Limited) {
   const [round, setRound] = useState(0)
-  const [ready, setReady] = useState(false)
+  // A cube that is at this step already needs no setting up, for instance after a look at the examples
+  const [ready, setReady] = useState(() => stageOf(live.cube) === id)
   const [score, setScore] = useState({ done: 0, alone: 0 })
   const [last, setLast] = useState<Outcome | null>(null)
   const own = useRef(false)
@@ -45,7 +47,7 @@ export function StepDrill({ id, limit = Infinity, onEnd }: { id: StepId } & Limi
     else next()
   }
   const lesson = (
-    <div className="foot quiet"><button type="button" onClick={() => go(`lesson-${STEP[id].lesson}`)}>Read the lesson again</button></div>
+    <div className="foot quiet"><Explain id={id} /><button type="button" onClick={() => go(`lesson-${STEP[id].lesson}`)}>Read the lesson</button></div>
   )
   if (ready) return <Quiet key={round} title={STEP[id].name} back="practice" until={id} tally={tally} onDone={finish} foot={lesson} />
   if (!linked) {

@@ -163,7 +163,7 @@ export const UNITS: Unit[] = [
         steps: [
           read('Start with a flower', 'Bring the four white edges to the top, around the yellow centre, white side up. What the rest looks like does not matter.', { start: daisy, dim: without(whiteEdges, centres) }),
           act('From the middle layer', 'R', 'The white side faces you at the right. Turn the right side up and it lands on top.', { start: undoOn(daisy, 'R'), dim: crossView }),
-          act('From the bottom', 'F2', 'White faces down. Turn that side twice.', { start: undoOn(daisy, 'F2'), dim: crossView }),
+          act('From the bottom', 'F2', 'White faces down. Turn that side twice.', { start: apply(daisy, m('U F2')), dim: crossView }),
           act('On top, but the wrong way round', "F U' R", 'First move it to the middle layer. Turn the top so the empty spot is on the right. Then bring the edge up.', { start: undoOn(daisy, "F U' R"), dim: crossView }),
           pick('A petal is already where your next edge would land. What do you do?', ['Turn the top until that spot is empty', 'Turn anyway', 'Start over'], 0, 'Turning the top moves the petals around but never breaks them.', { start: daisy, dim: crossView }),
         ],

@@ -1,7 +1,8 @@
-import { Volume2, VolumeX, X } from 'lucide-react'
+import { Lightbulb, Volume2, VolumeX, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useLink } from '../bluetooth/link'
-import { leave } from '../route'
+import type { StepId } from '../cube/steps'
+import { go, leave } from '../route'
 import { CubeView } from './CubeView'
 import { ui } from '../store/ui'
 import { useProgress } from '../store/progress'
@@ -86,3 +87,8 @@ export function Page({ title, children, aside }: { title: string; children: Reac
 export { holdText, spinText } from '../data/colours'
 
 export { plural } from './plural'
+
+/** Moving pictures of what a step is for, one tap away wherever that step is done */
+export const Explain = ({ id }: { id: StepId }) => (
+  <button type="button" onClick={() => go(`story-${id}`)}><Lightbulb aria-hidden />Explain this step</button>
+)

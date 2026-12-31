@@ -4,6 +4,8 @@ import { lessonById, LESSONS, type Lesson as LessonData, type Step } from '../da
 import { solved } from '../cube/moves'
 import { YELLOW_UP } from '../cube/hold'
 import { shuffle } from '../cube/scramble'
+import { STEPS, type StepId } from '../cube/steps'
+import { STEP } from '../data/steps'
 import { live } from '../store/live'
 import { progress } from '../store/progress'
 import { sound } from '../sound'
@@ -12,7 +14,7 @@ import { cubeScene } from '../view/scene'
 import { usePerform } from '../view/perform'
 import { Pad } from '../view/Pad'
 import { Now } from '../view/Now'
-import { holdText, Session } from '../view/ui'
+import { Explain, holdText, Session } from '../view/ui'
 import { go, leave } from '../route'
 
 /** Lessons are strict about the hold: with any side in front, every side turn would pass as F */
@@ -41,7 +43,7 @@ export function Lesson({ id, onEnd }: { id: string; onEnd?: () => void }) {
       over={!last && <p className="tally">{holdText(YELLOW_UP)}</p>}>
       {last ? <End lesson={lesson} onEnd={onEnd} /> : (
         <>
-          {step.type === 'read' && <Read key={at} step={step} onNext={forward} />}
+          {step.type === 'read' && <Read key={at} step={step} onNext={forward} story={at === 0 ? STEPS.find((s) => STEP[s].lesson === lesson.id) : undefined} />}
           {step.type === 'do' && <Do key={at} step={step} onNext={forward} />}
           {step.type === 'pick' && <Pick key={at} step={step} onNext={forward} />}
           {at > 0 && (
@@ -99,13 +101,14 @@ function Next({ onNext, label = 'Next' }: { onNext: () => void; label?: string }
   )
 }
 
-function Read({ step, onNext }: { step: Extract<Step, { type: 'read' }>; onNext: () => void }) {
+function Read({ step, onNext, story }: { step: Extract<Step, { type: 'read' }>; onNext: () => void; story?: StepId }) {
   useStage(step.view)
   return (
     <div className="step">
       <h2>{step.title}</h2>
       <p>{step.text}</p>
       <Next onNext={onNext} />
+      {story && <div className="foot quiet"><Explain id={story} /></div>}
     </div>
   )
 }

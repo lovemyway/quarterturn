@@ -155,6 +155,12 @@ with sync_playwright() as p:
     # ---------------------------------------------------------------- guided solve from a real mess
     page.goto(URL + '#guided')
     page.wait_for_timeout(300)
+    # The goal of a step comes first, once. A full circle goes on without a hand on the phone.
+    goal = page.get_by_role('button', name='Go on')
+    expect(goal).to_be_visible()
+    shot('goal')
+    turn(['U'] * 4)
+    expect(goal).to_have_count(0)
     turn(quarters("R U2 F' L D2 B' R2 U' F D L' B2 U R' F2"), 40)
     expect(page.get_by_text('Plan again now')).to_be_visible()
     shot('lost')
@@ -167,6 +173,9 @@ with sync_playwright() as p:
         for i in range(60):
             if page.get_by_role('heading', name='You solved it').count():
                 break
+            if goal.count():
+                goal.click()
+                page.locator('.now').wait_for()
             moves = [m.replace('’', "'") for m in line()]
             title = text('.step h2')
             front = ['green', 'orange', 'blue', 'red'].index(text('.tally').split(', ')[1].split()[0])
@@ -362,9 +371,11 @@ with sync_playwright() as p:
     for id in ('daisy', 'cross', 'corners', 'middle', 'top-cross', 'top-edges', 'place', 'twist'):
         page.goto(URL + '#step-' + id)
         for round in range(1, 3):
-            expect(page.locator('.now')).to_be_visible(timeout=9000)
+            begins = page.get_by_role('button', name='What do I look for?')
+            expect(page.locator('.now').or_(begins)).to_be_visible(timeout=9000)
             page.wait_for_timeout(100)
-            setup = [m.replace('’', "'") for m in line()]
+            # A cube that is at this step already needs no setting up
+            setup = [] if begins.count() else [m.replace('’', "'") for m in line()]
             lengths.setdefault(id, []).append(len(setup))
             if id == 'middle':
                 shot(f'step-setup-{round}')
@@ -381,6 +392,7 @@ with sync_playwright() as p:
                 if not page.get_by_role('button', name='What do I look for?').count():
                     break
             expect(page.get_by_text(f'{round} done, 0 without help')).to_be_visible(timeout=9000)
+    assert all(n[1] for n in lengths.values()), lengths
     step(f'every step can be repeated, set up in {lengths}')
 
     # ---------------------------------------------------------------- read aloud
