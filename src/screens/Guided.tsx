@@ -1,6 +1,6 @@
 /** Watches the real state of your cube and walks you through a whole solve. */
 import { Camera } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { next as advise, outline, stageOf, type Step } from '../cube/coach'
 import { seenFrom, stickerIds, YELLOW_UP, type Hold } from '../cube/hold'
 import { report, shortcuts } from '../cube/tracker'
@@ -13,6 +13,7 @@ import { goalOf } from '../data/stories'
 import { live } from '../store/live'
 import { progress, useProgress } from '../store/progress'
 import { useLink } from '../bluetooth/link'
+import { usePath } from '../view/onward'
 import { usePerform } from '../view/perform'
 import { mixOnScreen } from '../view/hands'
 import { cubeScene } from '../view/scene'
@@ -21,7 +22,7 @@ import { Strip } from '../view/Strip'
 import { Now as Card } from '../view/Now'
 import { Explain, holdText, Session } from '../view/ui'
 import { useOwn } from '../view/own'
-import { go, leave } from '../route'
+import { go, leave, onPath } from '../route'
 import { currentBox, Method } from './Method'
 import { Chapters, useMethodSwitch, useMixing, useReplan } from './replan'
 import { Shortest } from './Shortest'
@@ -40,20 +41,26 @@ export function Guided({ onEnd }: { onEnd?: () => void }) {
   const refresh = useCallback((hold?: Hold) => setNow((old) => ({ n: old.n + 1, core: live.cube, hold: hold ?? old.hold })), [])
 
   const met = useProgress((s) => s.met)
+  /** How much of this solve was done here. A cube that arrives solved is no solve. */
+  const made = useRef(0)
+  const onDone = useCallback((hold?: Hold) => {
+    made.current++
+    refresh(hold)
+  }, [refresh])
 
   // Connecting, or a state that arrives without turns
   useEffect(() => live.onJump(() => refresh()), [refresh])
 
-  if (isSolved(now.core)) return <Finished linked={linked} started={now.n > 0} onScramble={() => refresh(YELLOW_UP)} onEnd={onEnd} />
+  if (isSolved(now.core)) return <Finished linked={linked} made={made.current} onScramble={() => { made.current = 0; refresh(YELLOW_UP) }} onEnd={onEnd} />
   // Read per plan: choosing another method starts a new one
   const { method } = progress.getState().settings
-  if (method === 'shortest') return <Shortest key={now.n} core={now.core} hold={now.hold} onAgain={refresh} />
+  if (method === 'shortest') return <Shortest key={now.n} core={now.core} hold={now.hold} onAgain={onDone} />
   // What a step is for comes before its first moves, once
   const stage = stageOf(now.core)
   if (method === 'beginner' && isStep(stage) && !met[stage]) {
     return <Goal key={stage} id={stage} onNext={() => { progress.getState().meet(stage); refresh() }} />
   }
-  return <Advice key={now.n} now={now} onDone={refresh} />
+  return <Advice key={now.n} now={now} onDone={onDone} />
 }
 
 /** When the whole step is one round of a case's algorithm: how many quarter turns that round has */
@@ -142,7 +149,9 @@ function Advice({ now, onDone }: { now: Now; onDone: (hold?: Hold) => void }) {
     { key: String(now.n), start: seenFrom(now.core, now.hold), paths, holds: [now.hold], mark, arrow: !secret, own },
     (f) => {
       const round = teaches && roundOf(step, now.hold)
-      if (teaches && round) {
+      const { cards, settings } = progress.getState()
+      // Following moves that were never taught is not learning them, so they do not come back as reviews
+      if (teaches && round && (cards[teaches.id] || settings.method !== 'beginner')) {
         // A real solve is as good as a review. Lining up does not count towards the time.
         const from = f.turns[Math.max(0, f.turns.length - round)]
         progress.getState().record(teaches.id, { ms: f.turns.at(-1)!.time - from.time, slips: f.slips, reading: !hidden, peeked })
@@ -198,7 +207,11 @@ function Advice({ now, onDone }: { now: Now; onDone: (hold?: Hold) => void }) {
   )
 }
 
-function Finished({ linked, started, onScramble, onEnd }: { linked: boolean; started: boolean; onScramble: () => void; onEnd?: () => void }) {
+/** With fewer pieces of advice it was nearly solved already */
+const REAL = 5
+
+function Finished({ linked, made, onScramble, onEnd }: { linked: boolean; made: number; onScramble: () => void; onEnd?: () => void }) {
+  const started = made > 0
   useEffect(() => {
     const scene = cubeScene()
     scene?.colours(YELLOW_UP)
@@ -210,26 +223,34 @@ function Finished({ linked, started, onScramble, onEnd }: { linked: boolean; sta
     }
   }, [started])
   useMixing(linked, onScramble)
+  const [path] = useState(onPath)
+  const { spot } = usePath()
+  const next = started && path && !onEnd && spot?.stop.route !== 'guided' ? spot?.stop : undefined
+  useEffect(() => {
+    if (made >= REAL) progress.getState().finishLesson('guided')
+  }, [made])
 
   return (
     <Session title="Guided solve" back="solve">
       <div className="step">
         <h2>{started ? 'You solved it' : 'Your cube is solved'}</h2>
         <p>
-          {linked
-            ? 'Mix it up with a few turns, then hold it yellow on top and green in front. The coach starts when you stop turning.'
-            : 'No cube is connected, so this runs on the cube on screen. Mix it up and follow along, or take photos of your own cube.'}
+          {next && spot?.stage === 1 ? 'The app showed you every move. From here on you learn to do it without, one step at a time.'
+            : linked
+              ? 'Mix it up with a few turns, then hold it yellow on top and green in front. The coach starts when you stop turning.'
+              : 'No cube is connected, so this runs on the cube on screen. Mix it up and follow along, or take photos of your own cube.'}
         </p>
         <div className="foot">
+          {next && <button type="button" className="primary wide" onClick={() => go(next.route, true)}>Next: {next.title}</button>}
           {!linked && !(onEnd && started) && (
-            <button type="button" className="primary" onClick={() => void mixOnScreen()}>Mix it up</button>
+            <button type="button" className={next ? 'second' : 'primary'} onClick={() => void mixOnScreen()}>Mix it up</button>
           )}
           {!linked && !started && <button type="button" className="second" onClick={() => go('photo')}>Use photos</button>}
           {onEnd && started
             ? <button type="button" className="primary" onClick={onEnd}>Go on</button>
-            : <button type="button" className="second" onClick={() => leave('solve')}>{started ? 'Done' : 'Back'}</button>}
+            : <button type="button" className="second" onClick={() => leave('solve')}>{next ? 'To your path' : started ? 'Done' : 'Back'}</button>}
         </div>
-        <Method />
+        {!next && <Method />}
       </div>
     </Session>
   )

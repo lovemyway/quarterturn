@@ -16,6 +16,9 @@ export const go = (to: string, instead = false) => {
 /** Close a screen: back to where it was opened from, or to a sensible place after a reload */
 export const leave = (fallback: string) => location.replace(`#${trail.pop() ?? fallback}`)
 
+/** Opened from the path, so the next thing on it may follow. Otherwise closing leads back to where it was needed. */
+export const onPath = () => (trail.at(-1) ?? 'learn') === 'learn'
+
 // The phone's own back button moves without asking us
 if (typeof addEventListener === 'function') {
   addEventListener('popstate', () => {

@@ -8,6 +8,7 @@ import { clockText } from '../cube/splits'
 import { progress, useProgress } from '../store/progress'
 import { cubeScene } from '../view/scene'
 import { CaseArt } from '../view/CaseArt'
+import { usePath } from '../view/onward'
 import { Strip } from '../view/Strip'
 import { Page, plural, Session } from '../view/ui'
 import { spotPair, spotTop } from '../data/spot'
@@ -15,9 +16,16 @@ import { pretty } from '../data/words'
 import { go, leave } from '../route'
 
 export function Algorithms() {
+  const { spot } = usePath()
   const cards = useProgress((s) => s.cards)
   return (
     <Page title="Algorithms">
+      {spot && spot.stage < 3 && (
+        <aside className="later">
+          <p>You do not need this page yet. The few algorithms a first solve takes are taught on your path, each in its step.</p>
+          <button type="button" onClick={() => go('learn')}>To your path</button>
+        </aside>
+      )}
       <ul className="sets">
         {SETS.map((set) => (
           <li key={set.id}>

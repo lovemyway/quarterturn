@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { fresh } from '../src/cube/schedule'
 import { rotateHold, YELLOW_UP } from '../src/cube/hold'
 import { STEPS } from '../src/cube/steps'
-import { LESSONS, lessonById } from '../src/data/lessons'
+import { lessonById } from '../src/data/lessons'
 import { STEP } from '../src/data/steps'
 import { makePlan, partOf, stepsToRepeat } from '../src/store/daily'
 import { wording } from '../src/voice'
@@ -13,11 +13,11 @@ const taught = lessons(STEPS.map((id) => STEP[id].lesson))
 const nothing = { cards: {}, lessons: {}, reading: {}, steps: {} }
 
 describe('ten minutes for today', () => {
-  it('teaches first: the next lesson, and a guided solve', () => {
+  it('leaves what is new to the path: letters, and a guided solve', () => {
     // when
     const { plan } = makePlan({ ...nothing, lessons: lessons(['pieces']) }, DAY)
     // then
-    expect(plan).toEqual(['turn-it', 'lesson-right-top', 'guided'])
+    expect(plan).toEqual(['turn-it', 'guided'])
   })
 
   it('repeats a step that was taught, and leaves the solving to you once all of them were', () => {
@@ -25,7 +25,7 @@ describe('ten minutes for today', () => {
     const early = makePlan({ ...nothing, lessons: lessons(['pieces', 'daisy']) }, DAY)
     const later = makePlan({ ...nothing, lessons: taught }, DAY)
     // then
-    expect(early.plan).toEqual(['turn-it', 'step-daisy', 'lesson-right-top', 'guided'])
+    expect(early.plan).toEqual(['turn-it', 'step-daisy', 'guided'])
     expect(later.plan).toHaveLength(3)
     expect(later.plan.at(-1)).toBe('own')
   })
@@ -50,9 +50,7 @@ describe('ten minutes for today', () => {
   })
 
   it('has a name for every part, and a lesson for every step', () => {
-    for (const id of [...STEPS.map((s) => `step-${s}`), ...LESSONS.map((l) => `lesson-${l.id}`), 'review', 'turn-it', 'read-line', 'own', 'guided']) {
-      expect(partOf(id).name, id).not.toBe('A lesson')
-    }
+    for (const id of [...STEPS.map((s) => `step-${s}`), 'review', 'turn-it', 'read-line', 'own', 'guided']) expect(partOf(id).name, id).toBeTruthy()
     for (const id of STEPS) expect(lessonById.has(STEP[id].lesson), id).toBe(true)
   })
 })

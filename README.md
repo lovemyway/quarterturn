@@ -2,7 +2,7 @@
 
 Learn to solve the cube, driven by a GAN smart cube over Web Bluetooth. Made for a GAN i4 and a phone on the table next to it.
 
-- **Learn**: first the goal and the plan of a solve in moving pictures, with typical cases for each of the eight steps. They play slowly and stay when they are done; take the turns one at a time, or change the speed. Then 17 short lessons, from "what is an R" to the last layer. Every step waits for the right turn on your cube. Below them the plan for today: about ten minutes of reviews, letters, one step repeated and a solve.
+- **Learn**: one path from the first look to solving alone, in four stages, with always one next thing to do. *See it*: the goal and the plan in moving pictures, the letters, and a first solve where the app shows every move. *Learn it*: the eight steps one after the other, each one watched, learned and practised until it worked three times without help. *Solve it*: a whole solve with hints, then without. *Get faster*: pairs and short looks at the last layer. Every screen ends with the next thing on the path, and anything can be skipped or repeated. Below it about ten minutes a day to repeat what you know: reviews, letters, one step and a solve.
 - **Algorithms**: F2L (41), OLL (57), PLL (21), the two-look sets, the beginner method and the triggers. Each case goes from reading along, to filling gaps, to memory, to a random side. After that spaced repetition brings it back.
 - **Practice**: any of the eight beginner steps over and over, each time set up with a few turns, five notation drills and four algorithm drills. What you get wrong comes up more often.
 - **Solve**: a coach that reads your cube and explains the next step, with beginner steps, with what you have learned, with the sets you choose, or in the fewest turns a computer finds. Or a quiet one that only watches, helps in three stages when asked, and finds the way back when something has come apart. A cross drill that compares you with the shortest way. A timer that runs by itself, with splits, replay and the last-layer cases that came up.
@@ -54,7 +54,7 @@ GAN cubes encrypt their packets with a key salted with their Bluetooth address, 
 | `src/cube/cases.ts`, `schedule.ts`, `splits.ts` | Case recognition, spaced repetition, solve analysis |
 | `src/bluetooth/gan.ts` | GAN protocol generations 2 to 4, no Bluetooth calls, testable |
 | `src/bluetooth/link.ts` | Connecting, address, reconnecting, packet log |
-| `src/data/` | Algorithms, lessons and the explained cases (`stories.ts`) |
+| `src/data/` | Algorithms, lessons, the explained cases (`stories.ts`) and the order of it all (`path.ts`) |
 | `src/photo/` | Finds the cube in a photo (`find.ts`), reads its colours in any light (`read.ts`) and corrects them, because every piece exists once (`pieces.ts`) |
 | `src/view/` | 3D scene (three.js), fingers on it (`swipe.ts`, `hands.ts`), where it is looked at from (`sight.ts`), move strip, diagrams |
 | `src/screens/` | The screens |

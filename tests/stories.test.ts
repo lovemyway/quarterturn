@@ -179,6 +179,8 @@ describe('stories', () => {
     for (const id of STEPS) {
       const { cube } = goalOf(id)
       if (id === 'daisy') expect(stageOf(core(cube))).toBe('cross')
+      // The corners may still be twisted, and would not be worth a picture if they were not
+      else if (id === 'place') expect(stageOf(core(cube))).toBe('twist')
       else expect(isSolved(cube)).toBe(true)
     }
   })

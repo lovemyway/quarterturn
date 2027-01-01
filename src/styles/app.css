@@ -151,7 +151,7 @@ nav button[aria-current] { color: var(--ink); background: var(--soft) }
 /* ------------------------------------------------------------------ learn */
 
 .hero { background: var(--stage); margin-top: 0 !important; padding-bottom: 24px }
-.hero-cube { position: relative; height: min(40dvh, 330px); margin-inline: calc(-1 * var(--side)) }
+.hero-cube { position: relative; height: clamp(190px, 33dvh, 300px); margin-inline: calc(-1 * var(--side)) }
 .hero .hero-cube > p { position: absolute; inset: auto 0 0; margin: 0; max-width: none; text-align: center; font-size: 15px; font-weight: 500; pointer-events: none }
 .hero-cube:has(> p) .cube { inset: 0 0 24px }
 /* In the corners, where the cube never is */
@@ -166,17 +166,57 @@ nav button[aria-current] { color: var(--ink); background: var(--soft) }
 .hero p { font-size: 17px; margin: 6px 0 16px }
 .hero .second { background: var(--paper) }
 
-.unit ol { margin-top: 12px }
-.unit li button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 66px; text-align: left; border-bottom: 1px solid var(--line) }
-.unit li:last-child button { border: 0 }
-.unit li span { flex: 1; color: var(--mute); font-size: 15px; line-height: 1.35 }
-.unit li b { display: block; color: var(--ink); font-size: 17px }
-.unit li i { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; border: 2px solid var(--line) }
-.unit li svg { color: var(--mute) }
-.unit li i svg { width: 18px; height: 18px; color: var(--on-ink); stroke-width: 3 }
-.unit [data-done] i { background: var(--ink); border-color: var(--ink) }
-.unit [data-next] i { background: var(--stage); border-color: var(--grape) }
-.unit .wide { margin-top: 14px }
+/* The four stages in one line: how far each one is, and which one it is the turn of */
+.four { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0 0 14px }
+.four button { width: 100%; min-height: 44px; padding-top: 6px; text-align: left; font-size: 14px; font-weight: 500; color: var(--mute) }
+.four button > i { display: block; height: 6px; margin-bottom: 7px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--ink) 20%, transparent) }
+.four i i { display: block; height: 100%; background: var(--ink); transform-origin: left; transition: transform .3s }
+.four [data-now] button { color: var(--ink); font-weight: 700 }
+.hero small { font-size: 15px }
+.hero .row .primary { flex: 1; max-width: 340px }
+
+/* The next thing and its button fit on the smallest phones */
+@media (max-height: 660px) and (max-width: 759px) {
+  .hero-cube { height: 150px }
+  .hero h2 { font-size: 26px }
+  .hero p { font-size: 16px; margin: 4px 0 12px }
+  .four { margin-bottom: 4px }
+}
+
+/* On pages that a beginner can leave alone for now */
+.later { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; margin: 20px var(--side) 0; padding: 14px 16px; border-radius: 18px; background: color-mix(in srgb, var(--grape) 13%, transparent); font-size: 15px; line-height: 1.4 }
+.later p { margin: 0; max-width: 52ch }
+.later button { min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px }
+
+.path > ol { margin-top: 10px }
+.path > ol > li { scroll-margin-top: 12px; border-bottom: 1px solid var(--line) }
+.path > ol > li:last-child { border: 0 }
+.path h3 { margin: 0; font-size: inherit; font-weight: inherit }
+.path li button { text-align: left }
+.path h3 button, .path li li > button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 66px; padding: 10px 0 }
+.path span { flex: 1; color: var(--mute); font-size: 15px; line-height: 1.35 }
+.path b { display: block; color: var(--ink); font-size: 17px }
+.path h3 b { font-size: 20px }
+.path i { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; border: 2px solid var(--line); font-style: normal; font-weight: 700; font-size: 15px }
+.path i svg { width: 18px; height: 18px; stroke-width: 3 }
+.path [data-done] > i { background: var(--ink); border-color: var(--ink); color: var(--on-ink) }
+.path [data-now] > h3 i { border-color: var(--grape) }
+.path button > svg:last-child { flex: none; color: var(--mute); transition: transform .15s }
+.path [aria-expanded='true'] > svg:last-child { transform: rotate(180deg) }
+.path li ol { padding: 0 0 14px 44px }
+.path [data-next] { position: relative }
+.path [data-next] > i { border-color: var(--grape) }
+.path [data-next]::before { content: ''; position: absolute; inset: 4px -12px; border-radius: 16px; background: color-mix(in srgb, var(--grape) 13%, transparent); z-index: -1 }
+.path { position: relative; z-index: 0 }
+
+/* A step with its goal as a picture. One under the other, the cube fills up from the bottom. */
+.step-of > button > svg:first-child { flex: none; width: 58px; height: 58px }
+.step-of > div { padding: 2px 0 14px }
+.step-of p { margin: 0 0 12px; font-size: 15px; line-height: 1.45 }
+.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px }
+.three button { display: grid; justify-items: start; align-content: end; gap: 3px; min-height: 66px; padding: 10px clamp(8px, 3vw, 12px); border-radius: 14px; background: var(--soft); font-weight: 600; font-size: 15px }
+.three svg { width: 18px; height: 18px; stroke-width: 3; color: var(--good) }
+.three small { font-weight: 500 }
 
 .page > .today { display: grid; gap: 4px; margin: 20px var(--side) 0; padding: 18px 20px 20px; border-radius: 24px; background: var(--soft) }
 .page > .today > h2 + p { margin: 0 }
@@ -524,6 +564,11 @@ input:not([type]), textarea { width: 100%; padding: 13px 14px; border-radius: 13
   .app[data-tab] .view { padding-bottom: 60px }
   nav { inset: 0 auto 0 0; width: 104px; grid-template-columns: 1fr; align-content: center; gap: 6px; border: 0; border-right: 1px solid var(--line); padding: 8px }
   nav button { min-height: 66px }
+}
+@media (min-width: 760px) and (max-height: 520px) {
+  .hero-cube { height: 240px }
+  .hero h2 { font-size: 30px }
+  .hero p { margin-bottom: 10px }
 }
 @media (min-width: 900px), (min-width: 640px) and (max-height: 520px) {
   .session { grid-template: auto minmax(0, 1fr) / minmax(0, 1.15fr) minmax(320px, 1fr) }

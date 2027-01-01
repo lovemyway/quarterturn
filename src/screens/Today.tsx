@@ -1,4 +1,4 @@
-/** Ten minutes a day, without having to decide what to practise */
+/** Ten minutes a day of what you know already, without having to decide what to practise */
 import { Check } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { YELLOW_UP } from '../cube/hold'
@@ -13,7 +13,6 @@ import { progress, today, useProgress, type Daily } from '../store/progress'
 import { cubeScene } from '../view/scene'
 import { Session } from '../view/ui'
 import { Guided } from './Guided'
-import { Lesson } from './Lesson'
 import { ReadLine, TurnIt } from './Notation'
 import { Own } from './Own'
 import { StepDrill } from './StepDrill'
@@ -23,7 +22,8 @@ import { Review } from './Trainer'
 function useDaily(): Daily {
   const saved = useProgress((s) => s.daily)
   const day = today()
-  return useMemo(() => (saved?.day === day ? saved : makePlan(progress.getState(), day)), [saved, day])
+  // Older plans had lessons in them, which are on the path now
+  return useMemo(() => (saved?.day === day && !saved.plan.some((id) => id.startsWith('lesson-')) ? saved : makePlan(progress.getState(), day)), [saved, day])
 }
 
 const minutes = (plan: string[]) => plan.reduce((n, id) => n + partOf(id).minutes, 0)
@@ -36,9 +36,9 @@ export function TodayCard() {
   const text = list(left.map((id) => partOf(id, due).short))
   return (
     <section className="today">
-      <h2>{left.length === 0 ? 'Today is done' : `Today, about ${minutes(left)} minutes`}</h2>
-      <p>{left.length === 0 ? 'See you tomorrow, or go another round.' : `${text[0].toUpperCase()}${text.slice(1)}.`}</p>
-      <button type="button" className={left.length === 0 ? 'second' : 'primary'} onClick={() => go('today')}>
+      <h2>{left.length === 0 ? 'Repeated for today' : 'Repeat what you know'}</h2>
+      <p>{left.length === 0 ? 'See you tomorrow, or go another round.' : `About ${minutes(left)} minutes a day keep it in your fingers: ${text}.`}</p>
+      <button type="button" className="second" onClick={() => go('today')}>
         {left.length === 0 ? 'Another round' : daily.done > 0 ? 'Go on' : 'Start'}
       </button>
     </section>
@@ -70,7 +70,6 @@ function Activity({ id, onEnd }: { id: string; onEnd: () => void }): ReactNode {
   if (id === 'read-line') return <ReadLine limit={LINES} onEnd={onEnd} />
   if (id === 'guided') return <Guided onEnd={onEnd} />
   if (id.startsWith('step-') && isStep(key)) return <StepDrill id={key} limit={REPEATS} onEnd={onEnd} />
-  if (id.startsWith('lesson-')) return <Lesson id={key} onEnd={onEnd} />
   return <Own onEnd={onEnd} />
 }
 

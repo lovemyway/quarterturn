@@ -85,6 +85,12 @@ const CYCLE = "U R U' L' U R' U' L"
 const TWIST = "R' D' R D"
 
 const daisy = apply(solved(), m('F2 R2 B2 L2'))
+/** The top corners at home, every other one turned the other way */
+const twisted = solved()
+for (const [n, [a, b, c]] of [[8, 9, 20], [6, 18, 38], [0, 36, 47], [2, 45, 11]].entries()) {
+  const from = n % 2 ? [b, c, a] : [c, a, b]
+  ;[a, b, c].forEach((to, k) => { twisted[to] = from[k] })
+}
 const petals = (alg: string): Cube => apply(daisy, invert(m(alg)))
 
 /** The same greys and marks for all beats of a case */
@@ -366,4 +372,4 @@ export type StoryId = 'plan' | StepId
 export const storyOf = (id: StoryId): Story => (id === 'plan' ? plan() : { title: STEP[id].name, cases: STEP_STORIES[id]() })
 
 /** What a step looks like when it is done */
-export const goalOf = (id: StepId): { cube: Cube; dim: number[] } => ({ cube: id === 'daisy' ? daisy : solved(), dim: VIEW[id] })
+export const goalOf = (id: StepId): { cube: Cube; dim: number[] } => ({ cube: id === 'daisy' ? daisy : id === 'place' ? twisted : solved(), dim: VIEW[id] })

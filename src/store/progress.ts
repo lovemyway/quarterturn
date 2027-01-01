@@ -3,6 +3,7 @@ import { createStore, useStore } from 'zustand'
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware'
 import { fresh, review, type Card, type Result } from '../cube/schedule'
 import type { Split } from '../cube/splits'
+import { alone } from '../data/path'
 
 export interface Solve {
   id: string
@@ -33,6 +34,8 @@ export interface StepRecord {
   done: number
   /** Help it took lately: 0 none, 1 what to look for, 2 the moves. A running average. */
   need: number
+  /** Times without any help. Missing in older records. */
+  alone?: number
   at: number
 }
 
@@ -181,7 +184,7 @@ export const progress = createStore<Data & Actions>()(
         step: (id, help) => {
           const old = get().steps[id]
           const need = old ? old.need * 0.6 + help * 0.4 : help
-          set({ steps: { ...get().steps, [id]: { done: (old?.done ?? 0) + 1, need, at: Date.now() } }, ...day({ reps: 1 }) })
+          set({ steps: { ...get().steps, [id]: { done: (old?.done ?? 0) + 1, need, alone: alone(old) + (help === 0 ? 1 : 0), at: Date.now() } }, ...day({ reps: 1 }) })
         },
         meet: (id) => set({ met: { ...get().met, [id]: true } }),
         schedule: (daily) => set({ daily }),

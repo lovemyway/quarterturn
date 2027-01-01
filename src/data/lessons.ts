@@ -69,7 +69,7 @@ export const UNITS: Unit[] = [
       {
         id: 'pieces',
         title: 'Three kinds of pieces',
-        about: 'Centres, edges, corners',
+        about: 'Centres, edges and corners: what a cube is made of.',
         steps: [
           read('Centres never move', 'Six pieces with one colour. Turn any face: its centre only spins. So the centre tells you which colour the whole side will have.', { dim: without(centres), loop: m('R U F') }),
           read('Edges have two colours', 'Twelve of them, each between two centres. The orange and green edge can only belong between the orange and the green centre.', { dim: without(edges, centres) }),
@@ -80,8 +80,8 @@ export const UNITS: Unit[] = [
       },
       {
         id: 'right-top',
-        title: 'R and U',
-        about: 'The two faces you turn most',
+        title: 'The letters R and U',
+        about: 'Every turn has a letter. These are the two you need most.',
         steps: [
           read('One hold for everything', 'Hold the cube with the yellow centre on top and the green centre facing you. This whole course uses this hold. Letters describe sides as you see them, not colours.', { dim: without(centres) }),
           act('R turns the right side up', 'R', 'R is a quarter turn clockwise, as if you looked straight at the right side.'),
@@ -95,8 +95,8 @@ export const UNITS: Unit[] = [
       },
       {
         id: 'four-more',
-        title: 'F, L, D and B',
-        about: 'The other four faces',
+        title: 'The letters F, L, D and B',
+        about: 'The other four sides.',
         steps: [
           act('F turns the front', 'F', 'Clockwise, as you see it.'),
           act('F’ turns it back', "F'"),
@@ -113,8 +113,8 @@ export const UNITS: Unit[] = [
       },
       {
         id: 'doubles',
-        title: 'Doubles',
-        about: 'A 2 means twice',
+        title: 'A 2 behind the letter',
+        about: 'It means: turn twice. Then you can read every move of a first solve.',
         steps: [
           act('U2 is two quarter turns', 'U2', 'Both directions end in the same place, so turn whichever way is easier.'),
           act('R2', 'R2'),

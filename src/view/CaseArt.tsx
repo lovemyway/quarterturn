@@ -51,7 +51,7 @@ function Top({ cube, kind }: { cube: Cube; kind: 'oll' | 'pll' }) {
 }
 
 /** Three faces in perspective-free 3D */
-function Corner({ cube, dim }: { cube: Cube; dim: (id: number) => boolean }) {
+export function Corner({ cube, dim }: { cube: Cube; dim: (id: number) => boolean }) {
   const s = 15
   const [cx, cy] = [50, 50]
   const dx = s * 0.9

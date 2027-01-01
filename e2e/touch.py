@@ -85,17 +85,36 @@ with sync_playwright() as p:
     page.get_by_role('button', name='The goal').click()
     expect(page.get_by_role('heading', name='This is where you want to go')).to_be_visible()
     page.get_by_role('button', name='What now').click()
-    page.get_by_role('button', name='Got it').click()
-    expect(page.get_by_role('button', name='Watch', exact=True)).to_have_count(0)
-    step(f'the plan in {pictures} pictures, then the lessons come first')
-    for name in ('Daisy', 'Twist corners'):
-        page.get_by_role('button', name=name, exact=True).click()
-        while page.get_by_role('button', name='Next', exact=True).count():
-            page.get_by_role('button', name='Next', exact=True).click()
-        page.get_by_role('button', name='Done').click()
+    # Each thing leads to the next one
+    expect(page.get_by_text('Next: Three kinds of pieces')).to_be_visible()
+    page.get_by_role('button', name='Go on').click()
+    expect(page.get_by_role('heading', name='Three kinds of pieces')).to_be_visible()
+    page.get_by_role('button', name='Close').click()
+    next_up = lambda: page.locator('.hero h2').inner_text()
+    where = lambda: page.locator('.hero small').inner_text()
+    assert (next_up(), where()) == ('Three kinds of pieces', 'Stage 1 of 4, part 2 of 6'), (next_up(), where())
+    for name in ('The letters R and U', 'The letters F, L, D and B', 'A 2 behind the letter', 'Your first solve', 'Watch “Daisy”'):
+        page.get_by_role('button', name='Skip').click()
+        assert next_up() == name, (next_up(), name)
+    assert where() == 'Stage 2 of 4, step 1 of 8', where()
+    step(f'the plan in {pictures} pictures, then one thing after the other')
+    page.get_by_role('button', name='Watch', exact=True).click()
+    page.get_by_role('button', name='Next', exact=True).wait_for()
+    while page.get_by_role('button', name='Next', exact=True).count():
+        page.get_by_role('button', name='Next', exact=True).click()
+    expect(page.get_by_text('Next: Learn “Daisy”')).to_be_visible()
+    page.get_by_role('button', name='To your path').click()
+    assert next_up() == 'Learn “Daisy”', next_up()
+    shot('path')
+
+    def watch(name):
+        '''Opens a step on the path, and its moving pictures'''
+        if not page.get_by_role('button', name=f'Watch “{name}”').count():
+            page.locator('.step-of > button').filter(has_text=name).click()
+        page.get_by_role('button', name=f'Watch “{name}”').click()
     # Slow enough to follow: every turn is announced, takes its time, and stays when it is done
     button = lambda name: page.get_by_role('button', name=name, exact=True)
-    page.get_by_role('button', name='White corners', exact=True).click()
+    watch('White corners')
     button('White on top').click()
     button('Next').click()
     count = lambda: page.locator('.turns [data-state=past]').count()
@@ -134,11 +153,14 @@ with sync_playwright() as p:
     button('Speed 0.5').click()
     page.goto(URL)
     step(f'moves are shown at {seen} seconds, one at a time if wanted, and slower or faster')
-    page.get_by_role('button', name='Twist corners', exact=True).click()
+    watch('Twist corners')
     page.get_by_role('group', name='Go to').get_by_role('button').last.click()
     while page.get_by_role('button', name='Next', exact=True).count():
         page.get_by_role('button', name='Next', exact=True).click()
-    page.get_by_role('button', name='Practise').click()
+    page.get_by_role('button', name='To your path').click()
+    page.locator('.step-of > button').filter(has_text='Twist corners').click()
+    page.get_by_role('button', name='Practise “Twist corners”').click()
+    expect(page.get_by_text('Without help: 0 of 3')).to_be_visible()
     expect(page.get_by_role('button', name='What do I look for?')).to_be_visible(timeout=3000)
     page.get_by_role('button', name='Explain this step').click()
     expect(page.get_by_role('heading', name='The last corners turn yellow up')).to_be_visible()

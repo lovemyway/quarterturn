@@ -5,6 +5,7 @@ import { useLink } from '../bluetooth/link'
 import { STEP } from '../data/steps'
 import { useProgress, type StepRecord } from '../store/progress'
 import { ui, useUi } from '../store/ui'
+import { usePath } from '../view/onward'
 import { Page, plural } from '../view/ui'
 import { go } from '../route'
 import { Method } from './Method'
@@ -36,20 +37,26 @@ export function Practice() {
   const shaky = Object.entries(reading).filter(([, r]) => r.wrong > 0 && r.wrong / (r.right + r.wrong) > 0.15).map(([m]) => m)
   const size = poolCases(pool).length
 
+  // Until the eight steps are learned, the path is the better place to begin
+  const { spot } = usePath()
+  const early = due.length === 0 && spot !== null && spot.stage < 2
+
   const toggle = (id: string) => ui.setState({ pool: pool.includes(id) ? pool.filter((x) => x !== id) : [...pool, id] })
 
   return (
     <Page title="Practice">
       <section className="due" data-empty={due.length === 0 || undefined}>
         <div>
-          <h2>{due.length > 0 ? `${plural(due.length, 'case')} to review` : 'Nothing to review'}</h2>
+          <h2>{early ? 'More of one thing' : due.length > 0 ? `${plural(due.length, 'case')} to review` : 'Nothing to review'}</h2>
           <p>
-            {due.length > 0 ? 'Do these first. They are the ones you are about to forget.'
+            {early ? 'Your path opens each of these at the right moment. Come here when you want to repeat one.'
+              : due.length > 0 ? 'Do these first. They are the ones you are about to forget.'
               : soon ? `The next one is due ${when(soon)}.` : 'Cases you learn come back here at the right moment.'}
           </p>
         </div>
         {due.length > 0
           ? <button type="button" className="primary" onClick={() => go('review')}>Start</button>
+          : early ? <button type="button" className="primary" onClick={() => go('learn')}>To your path</button>
           : <button type="button" className="primary" onClick={() => go('algorithms')}>Learn a case</button>}
       </section>
 

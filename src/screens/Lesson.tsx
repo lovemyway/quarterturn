@@ -10,13 +10,14 @@ import { live } from '../store/live'
 import { progress } from '../store/progress'
 import { sound } from '../sound'
 import { useLink } from '../bluetooth/link'
+import { usePath } from '../view/onward'
 import { cubeScene } from '../view/scene'
 import { usePerform } from '../view/perform'
 import { demonstrate, wait } from '../view/tempo'
 import { Pad } from '../view/Pad'
 import { Now } from '../view/Now'
 import { Explain, holdText, Session } from '../view/ui'
-import { go, leave } from '../route'
+import { go, leave, onPath } from '../route'
 
 /** Lessons are strict about the hold: with any side in front, every side turn would pass as F */
 const HELD = [YELLOW_UP]
@@ -25,7 +26,7 @@ const HELD = [YELLOW_UP]
 const inFours = (moves: string[], size = 4) =>
   moves.length <= 8 && moves.length !== 8 ? [moves] : Array.from({ length: Math.ceil(moves.length / size) }, (_, i) => moves.slice(i * size, i * size + size))
 
-export function Lesson({ id, onEnd }: { id: string; onEnd?: () => void }) {
+export function Lesson({ id }: { id: string }) {
   const lesson = lessonById.get(id) ?? LESSONS[0]
   const [at, setAt] = useState(0)
   const step = lesson.steps[at]
@@ -42,7 +43,7 @@ export function Lesson({ id, onEnd }: { id: string; onEnd?: () => void }) {
   return (
     <Session title={lesson.title} progress={at / lesson.steps.length} back="learn" talks={step?.type === 'do'}
       over={!last && <p className="tally">{holdText(YELLOW_UP)}</p>}>
-      {last ? <End lesson={lesson} onEnd={onEnd} /> : (
+      {last ? <End lesson={lesson} /> : (
         <>
           {step.type === 'read' && <Read key={at} step={step} onNext={forward} story={at === 0 ? STEPS.find((s) => STEP[s].lesson === lesson.id) : undefined} />}
           {step.type === 'do' && <Do key={at} step={step} onNext={forward} />}
@@ -187,9 +188,11 @@ function Pick({ step, onNext }: { step: Extract<Step, { type: 'pick' }>; onNext:
   )
 }
 
-function End({ lesson, onEnd }: { lesson: LessonData; onEnd?: () => void }) {
-  const next = LESSONS[LESSONS.indexOf(lesson) + 1]
-  const onward = useCallback(() => onEnd ? onEnd() : (next ? go(`lesson-${next.id}`, true) : leave('learn')), [next, onEnd])
+function End({ lesson }: { lesson: LessonData }) {
+  const [path] = useState(onPath)
+  const { spot } = usePath()
+  const next = path ? spot?.stop : undefined
+  const onward = useCallback(() => (next ? go(next.route, true) : leave('learn')), [next])
   useEffect(() => {
     const scene = cubeScene()
     scene?.focus()
@@ -203,10 +206,10 @@ function End({ lesson, onEnd }: { lesson: LessonData; onEnd?: () => void }) {
       <p>
         {lesson.adds
           ? 'Its algorithm is now in your reviews. It comes back just before you would forget it.'
-          : next ? `Next: ${next.title}.` : 'That was the last one.'}
+          : 'You can come back to it at any time.'}
       </p>
-      <Next onNext={onward} label={onEnd ? 'Go on' : next ? `Go on to ${next.title}` : 'Back to the course'} />
-      {!onEnd && <div className="foot quiet"><button type="button" onClick={() => leave('learn')}>Back to the course</button></div>}
+      <Next onNext={onward} label={next ? `Next: ${next.title}` : 'Back'} />
+      {next && <div className="foot quiet"><button type="button" onClick={() => leave('learn')}>To your path</button></div>}
     </div>
   )
 }

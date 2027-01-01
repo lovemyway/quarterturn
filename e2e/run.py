@@ -368,6 +368,7 @@ with sync_playwright() as p:
     page.goto(URL + '#practice')
     shot('practice')
     lengths = {}
+    before = {id: page.evaluate('(id) => JSON.parse(localStorage.quarterturn).state.steps[id]?.done ?? 0', id) for id in ('daisy', 'cross', 'corners', 'middle', 'top-cross', 'top-edges', 'place', 'twist')}
     for id in ('daisy', 'cross', 'corners', 'middle', 'top-cross', 'top-edges', 'place', 'twist'):
         page.goto(URL + '#step-' + id)
         for round in range(1, 3):
@@ -391,9 +392,32 @@ with sync_playwright() as p:
                 page.wait_for_timeout(950)
                 if not page.get_by_role('button', name='What do I look for?').count():
                     break
-            expect(page.get_by_text(f'{round} done, 0 without help')).to_be_visible(timeout=9000)
+            page.wait_for_function('([id, n]) => JSON.parse(localStorage.quarterturn).state.steps[id]?.done === n', arg=[id, before[id] + round], timeout=9000)
+            expect(page.get_by_text(re.compile(r'Without help: \d of 3|done, 0 without help'))).to_be_visible(timeout=9000)
     assert all(n[1] for n in lengths.values()), lengths
     step(f'every step can be repeated, set up in {lengths}')
+
+    # Three times without help, and the step is yours. Turning the set-up back does it.
+    page.evaluate("fake.cube = Uint8Array.from({ length: 54 }, (_, i) => i); fake.state()")
+    page.goto(URL + '#learn')
+    page.wait_for_timeout(500)
+    page.goto(URL + '#step-middle')
+    for round in range(3):
+        expect(page.get_by_text(f'Without help: {round} of 3')).to_be_visible(timeout=9000)
+        expect(page.locator('.now')).to_be_visible(timeout=9000)
+        page.wait_for_timeout(100)
+        setup = quarters(' '.join(m.replace('’', "'") for m in line()))
+        turn(setup, 25)
+        expect(page.get_by_role('button', name='What do I look for?')).to_be_visible(timeout=3000)
+        page.wait_for_timeout(200)
+        turn([m[0] if m.endswith("'") else m + "'" for m in reversed(setup)], 60)
+    expect(page.get_by_role('heading', name='“Middle layer” is yours')).to_be_visible(timeout=4000)
+    page.wait_for_timeout(1200)
+    shot('reached')
+    page.get_by_role('button', name=re.compile('^Next: ')).click()
+    page.wait_for_timeout(500)
+    assert not page.get_by_role('heading', name='“Middle layer” is yours').count()
+    step('three times without help make a step yours, and the path goes on')
 
     # ---------------------------------------------------------------- read aloud
     page.goto(URL + '#lesson-right-top')
@@ -456,18 +480,6 @@ with sync_playwright() as p:
             page.wait_for_timeout(1700)
             turn(quarters("F U' R'"), 60)
             page.get_by_role('button', name='Go on').click()
-        elif page.get_by_role('button', name='Skip').count() or page.locator('.meter').count():
-            # A lesson: skip through it
-            for _ in range(30):
-                if page.locator('.parts').count():
-                    break
-                for name in ('Skip', 'Next', 'Go on'):
-                    if page.get_by_role('button', name=name, exact=True).count():
-                        page.get_by_role('button', name=name, exact=True).click()
-                        break
-                else:
-                    page.locator('.options button').first.click()
-                page.wait_for_timeout(120)
         else:
             for _ in range(3):
                 begins = page.get_by_role('button', name='What do I look for?')
@@ -488,7 +500,7 @@ with sync_playwright() as p:
     expect(page.get_by_role('heading', name='That is it for today')).to_be_visible()
     shot('today-done')
     page.get_by_role('button', name='Done', exact=True).click()
-    expect(page.get_by_text('Today is done')).to_be_visible()
+    expect(page.get_by_text('Repeated for today')).to_be_visible()
     step(f"ten minutes: {', '.join(parts)}")
 
     # ---------------------------------------------------------------- cross drill

@@ -23,6 +23,8 @@ import { Chapters, useReplan } from './replan'
 export interface Outcome {
   /** From the first turn to the last */
   ms: number
+  /** Quarter turns it took */
+  turns: number
   /** The help each step took: 1 what to look for, 2 the moves */
   help: Partial<Record<StepId, number>>
 }
@@ -91,6 +93,7 @@ export function Quiet({ title, back, until, tally, onDone, foot }: Props) {
   useEffect(() => {
     let rest: ReturnType<typeof setTimeout>
     let began: number | null = null
+    let turns = 0
     let ended = false
     // Practising one step, all help counts for that one
     const book = (id: StepId) => progress.getState().step(id, until ? Math.max(0, ...Object.values(help.current)) : help.current[id] ?? 0)
@@ -98,6 +101,7 @@ export function Quiet({ title, back, until, tally, onDone, foot }: Props) {
     const stop = live.onTurn(({ move, time }) => {
       if (ended) return
       began ??= time
+      turns++
       const g = good.current
       const { mode: doing } = now.current
       const cube = live.cube
@@ -112,7 +116,7 @@ export function Quiet({ title, back, until, tally, onDone, foot }: Props) {
         // Following the moves has a sound of its own
         if (doing !== 'moves') sound.done()
         setOver(true)
-        const outcome = { ms: time - began, help: help.current }
+        const outcome = { ms: time - began, turns, help: help.current }
         setTimeout(() => now.current.onDone(outcome), doing === 'moves' ? 700 : 500)
         return
       }

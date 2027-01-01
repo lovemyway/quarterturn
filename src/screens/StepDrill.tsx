@@ -4,16 +4,21 @@ import { seenFrom, toView, YELLOW_UP } from '../cube/hold'
 import type { Cube, Move } from '../cube/moves'
 import { stageOf } from '../cube/coach'
 import { clockText } from '../cube/splits'
-import { detour, setUp, type StepId } from '../cube/steps'
+import { detour, setUp, STEPS, type StepId } from '../cube/steps'
 import { shortcuts } from '../cube/tracker'
 import { useLink } from '../bluetooth/link'
+import { alone, inWords, UNAIDED } from '../data/path'
 import { STEP } from '../data/steps'
-import { go } from '../route'
+import { goalOf } from '../data/stories'
+import { go, leave } from '../route'
+import { sound } from '../sound'
 import { live } from '../store/live'
+import { progress, useProgress } from '../store/progress'
 import { findShortest, prepareShortest } from '../store/shortest'
 import { cubeScene } from '../view/scene'
 import { usePerform } from '../view/perform'
 import { Now } from '../view/Now'
+import { usePath } from '../view/onward'
 import { Pad } from '../view/Pad'
 import { Explain, holdText, plural, Session } from '../view/ui'
 import { Quiet, type Outcome } from './Quiet'
@@ -39,13 +44,22 @@ export function StepDrill({ id, limit = Infinity, onEnd }: { id: StepId } & Limi
   useEffect(() => live.onJump(() => { if (!own.current) next() }), [next])
   useEffect(prepareShortest, [])
 
-  const tally = score.done === 0 ? 'As often as you like' : `${score.done} done, ${score.alone} without help`
+  // Until it is yours, only the times without help count
+  const times = useProgress((s) => alone(s.steps[id]))
+  const before = useRef(times)
+  const [reached, setReached] = useState(false)
+  const tally = times < UNAIDED && !onEnd ? `Without help: ${times} of ${UNAIDED}`
+    : score.done === 0 ? 'As often as you like' : `${score.done} done, ${score.alone} without help`
   const finish = (outcome: Outcome) => {
     setLast(outcome)
     setScore((s) => ({ done: s.done + 1, alone: s.alone + (helped(outcome) ? 0 : 1) }))
-    if (score.done + 1 >= limit && onEnd) onEnd()
+    const now = alone(progress.getState().steps[id])
+    if (score.done + 1 >= limit && onEnd) return onEnd()
+    if (!onEnd && before.current < UNAIDED && now >= UNAIDED) setReached(true)
     else next()
+    before.current = now
   }
+  if (reached) return <Reached id={id} onMore={() => { setReached(false); next() }} />
   const lesson = (
     <div className="foot quiet"><Explain id={id} /><button type="button" onClick={() => go(`lesson-${STEP[id].lesson}`)}>Read the lesson</button></div>
   )
@@ -54,6 +68,35 @@ export function StepDrill({ id, limit = Infinity, onEnd }: { id: StepId } & Limi
     return <OnScreen key={round} id={id} onReady={() => setReady(true)} jump={(cube) => { own.current = true; live.jump(cube); own.current = false }} />
   }
   return <Lay key={round} id={id} tally={tally} last={last} onReady={() => setReady(true)} />
+}
+
+/** Often enough without help */
+function Reached({ id, onMore }: { id: StepId; onMore: () => void }) {
+  const { spot } = usePath()
+  const next = spot?.stop
+  useEffect(() => {
+    sound.done()
+    const { cube, dim } = goalOf(id)
+    const scene = cubeScene()
+    scene?.colours(YELLOW_UP)
+    scene?.show(cube)
+    scene?.focus(dim)
+    void scene?.turn('y', 900)
+  }, [id])
+  const at = STEPS.indexOf(id)
+  return (
+    <Session title={STEP[id].name} back="practice">
+      <div className="step">
+        <h2>“{STEP[id].name}” is yours</h2>
+        <p>{`You did it ${inWords(UNAIDED)} times without help.`} {at < STEPS.length - 1 ? `That is step ${at + 1} of ${STEPS.length}.` : 'That was the last of the eight steps.'}</p>
+        <div className="foot">
+          {next && <button type="button" className="primary wide" onClick={() => go(next.route, true)}>Next: {next.title}</button>}
+          <button type="button" className="second" onClick={onMore}>Once more</button>
+          <button type="button" className="second" onClick={() => leave('learn')}>To your path</button>
+        </div>
+      </div>
+    </Session>
+  )
 }
 
 /** The cube on screen needs nobody to set it up */

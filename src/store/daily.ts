@@ -1,8 +1,7 @@
-/** About ten minutes of practice for one day: what is due, some letters, one step over and over, and a solve. */
+/** About ten minutes of repetition for one day: what is due, some letters, one step over and over, and a solve. What is new comes from the path. */
 import { BY_ID } from '../data/algs'
-import { LESSONS } from '../data/lessons'
 import { STEP } from '../data/steps'
-import { isStep, STEPS, type StepId } from '../cube/steps'
+import { STEPS, type StepId } from '../cube/steps'
 import { plural } from '../view/plural'
 import type { Card } from '../cube/schedule'
 import type { Daily, Reading, StepRecord } from './progress'
@@ -37,12 +36,10 @@ export function makePlan(known: Known, day: string, now = Date.now()): Daily {
   const quick = ['R', "R'", 'U', "U'", 'F', "F'", 'L', "L'"].every((m) => (known.reading[m]?.right ?? 0) >= 3 && known.reading[m].ms < 1600)
   plan.push(quick ? 'read-line' : 'turn-it')
 
-  const lesson = LESSONS.find((l) => !known.lessons[l.id])
   const [step] = stepsToRepeat(known)
   if (step) plan.push(`step-${step}`)
-  // Until every step has been taught, the next lesson is worth more than a solve alone
+  // Before every step has been taught there is no solving alone
   const taught = STEPS.every((id) => known.lessons[STEP[id].lesson] || known.steps[id])
-  if (!taught && lesson) plan.push(`lesson-${lesson.id}`)
   plan.push(taught ? 'own' : 'guided')
   return { day, plan, done: 0 }
 }
@@ -61,10 +58,6 @@ export function partOf(id: string, due = 0): Part {
   if (id === 'read-line') return { name: 'Lines', about: `Read and turn ${LINES} random lines`, short: 'lines to read', minutes: 1 }
   if (id === 'own') return { name: 'A solve on your own', about: 'With hints whenever you want them', short: 'a solve on your own', minutes: 4 }
   if (id === 'guided') return { name: 'A guided solve', about: 'The coach shows every move', short: 'a guided solve', minutes: 5 }
-  const key = id.slice(id.indexOf('-') + 1)
-  if (id.startsWith('step-') && isStep(key)) {
-    return { name: STEP[key].name, about: `The same step ${REPEATS} times, from other positions`, short: `“${STEP[key].name}” ${REPEATS} times`, minutes: 3 }
-  }
-  const lesson = LESSONS.find((l) => l.id === key)
-  return { name: lesson?.title ?? 'A lesson', about: 'The next lesson', short: 'the next lesson', minutes: 3 }
+  const { name } = STEP[id.slice('step-'.length) as StepId]
+  return { name, about: `The same step ${REPEATS} times, from other positions`, short: `“${name}” ${REPEATS} times`, minutes: 3 }
 }

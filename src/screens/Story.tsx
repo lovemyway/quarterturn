@@ -3,13 +3,12 @@ import { ArrowLeft, Pause, Play, RotateCcw, StepBack, StepForward } from 'lucide
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { apply, invert, isRotation, solved, type Cube, type Move } from '../cube/moves'
 import { YELLOW_UP } from '../cube/hold'
-import { isStep } from '../cube/steps'
 import { storyOf, type Beat, type StoryId } from '../data/stories'
-import { STEP } from '../data/steps'
 import { useLink } from '../bluetooth/link'
-import { go, leave } from '../route'
+import { go, leave, onPath } from '../route'
 import { live } from '../store/live'
 import { progress, useProgress } from '../store/progress'
+import { usePath } from '../view/onward'
 import { cubeScene } from '../view/scene'
 import { Strip } from '../view/Strip'
 import { nextSpeed, reading, speedOf, tempoOf, wait } from '../view/tempo'
@@ -91,10 +90,13 @@ export function Story({ id }: { id: StoryId }) {
     })()
   }, [made, length, frames, moves])
 
+  const [path] = useState(onPath)
+  const { spot } = usePath()
   const end = useCallback(() => {
     progress.getState().finishLesson(id === 'plan' ? 'plan' : `story-${id}`)
-    leave('learn')
-  }, [id])
+    if (path && spot) go(spot.stop.route, true)
+    else leave('learn')
+  }, [id, path, spot])
   const next = useCallback(() => (last ? end() : place(at + 1)), [last, end, place, at])
   useEffect(() => {
     if (last) progress.getState().finishLesson(id === 'plan' ? 'plan' : `story-${id}`)
@@ -198,12 +200,12 @@ export function Story({ id }: { id: StoryId }) {
           <button type="button" className="second square" aria-label="Previous picture" disabled={at === 0} onClick={() => place(at - 1)}><ArrowLeft /></button>
           <button type="button" className="second square" disabled={length < 1} aria-label={over ? 'Play again' : auto ? 'Pause' : 'Play'} onClick={play}>{over ? <RotateCcw /> : auto ? <Pause /> : <Play />}</button>
           <button type="button" className="second square" aria-label={`Speed ${speedOf(tempo)}`} onClick={() => progress.getState().set({ tempo: tempoOf(nextSpeed(tempo)) })}>{speedOf(tempo)}×</button>
-          <button type="button" className="primary" onClick={next}>{!last ? 'Next' : id === 'plan' ? 'Got it' : 'Done'}</button>
+          <button type="button" className="primary" onClick={next}>{!last ? 'Next' : path ? 'Go on' : 'Back'}</button>
         </div>
-        {last && isStep(id) ? (
+        {last && path ? (
           <div className="foot quiet">
-            <button type="button" onClick={() => go(`step-${id}`, true)}>Practise “{STEP[id].name}”</button>
-            <button type="button" onClick={() => go(`lesson-${STEP[id].lesson}`, true)}>To the lesson</button>
+            {spot && <span>Next: {spot.stop.title}</span>}
+            <button type="button" onClick={() => leave('learn')}>To your path</button>
           </div>
         ) : (
           <div className="chips" role="group" aria-label="Go to">
