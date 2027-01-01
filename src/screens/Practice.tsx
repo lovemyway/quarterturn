@@ -102,6 +102,12 @@ export function SolveHub() {
           <b>Guided solve</b>
           The coach reads your cube, names the step you are on and shows the moves, with the algorithms you want to use.
         </button>
+        {!linked && (
+          <button type="button" className="big" onClick={() => go('photo')}>
+            <b>Photo of your cube</b>
+            Take two photos of your own cube. The app reads the colours and shows your next move.
+          </button>
+        )}
         <button type="button" className="big" onClick={() => go('own')}>
           <b>On your own</b>
           The coach only watches. When you are stuck it tells you the step, then what to look for, then the moves.

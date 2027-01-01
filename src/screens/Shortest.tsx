@@ -9,6 +9,7 @@ import { usePerform } from '../view/perform'
 import { cubeScene } from '../view/scene'
 import { Pad } from '../view/Pad'
 import { Now } from '../view/Now'
+import { useOwn } from '../view/own'
 import { holdText, plural, Session } from '../view/ui'
 import { Method } from './Method'
 import { useMethodSwitch, useReplan } from './replan'
@@ -86,9 +87,10 @@ function Wait({ core, hold }: { core: Cube; hold: Hold }) {
 
 function Follow({ answer, started, paused, core, hold, onAgain }: Props & { answer: Answer; started: boolean; paused: boolean }) {
   const moves = useMemo<Move[]>(() => answer.moves.map((m) => toView(hold, m)), [answer, hold])
+  const own = useOwn()
   const parts = useMemo(() => Array.from({ length: Math.ceil(moves.length / 4) }, (_, i) => moves.slice(i * 4, i * 4 + 4)), [moves])
   const perform = usePerform(
-    { key: moves.join(' '), start: seenFrom(core, hold), paths: [moves], holds: [hold], arrow: true },
+    { key: moves.join(' '), start: seenFrom(core, hold), paths: [moves], holds: [hold], arrow: true, own },
     (f) => setTimeout(() => onAgain(f.hold), 700),
   )
   const again = useCallback(() => onAgain(hold), [onAgain, hold])
@@ -97,7 +99,7 @@ function Follow({ answer, started, paused, core, hold, onAgain }: Props & { answ
 
   return (
     <>
-      <Now parts={parts} perform={perform} />
+      <Now parts={parts} perform={perform} own={own} />
       <div className="about">
         <h2>{started ? `${plural(left, 'turn')} left` : `Solved in ${plural(moves.length, 'turn')}`}</h2>
         <p role="status">
@@ -109,7 +111,7 @@ function Follow({ answer, started, paused, core, hold, onAgain }: Props & { answ
         </p>
       </div>
       {lost && <button type="button" className="second" onClick={again}>Look again now</button>}
-      <Pad onPress={perform.press} />
+      <Pad onPress={perform.press} bare={own} />
     </>
   )
 }

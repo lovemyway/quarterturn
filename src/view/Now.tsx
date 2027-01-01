@@ -36,25 +36,28 @@ interface Props {
   visible?: (index: number, part: number) => boolean
   /** Said below the first move, before anything is turned */
   first?: string
+  /** Every move is made on a real cube first, one that is not connected */
+  own?: boolean
 }
 
-export function Now({ parts, perform, visible, first }: Props) {
+export function Now({ parts, perform, visible, first, own }: Props) {
   const { tile, text, note, kind } = card(perform)
   const linked = useLink((s) => s.status === 'on')
   const tip = useSwipeTip()
   const fresh = perform.phase === 'ready' && kind === undefined
-  const below = fresh && first ? first : note ?? (fresh ? tip : undefined)
+  const below = fresh && first ? first : note ?? (fresh && !own ? tip : undefined)
   return (
     <div className="now-box">
       <div className="now" data-kind={kind}>
         {tile && !linked && perform.next
-          ? <button type="button" aria-label={`Do ${pretty(tile)}`} onClick={() => perform.press(perform.next!)}>{pretty(tile)}</button>
+          ? <button type="button" aria-label={`Do ${pretty(tile)}`} onClick={() => (own ? perform.confirm() : perform.press(perform.next!))}>{pretty(tile)}</button>
           : <b aria-hidden>{tile ? pretty(tile) : <Check />}</b>}
         <p role="status">
           <strong>{text}</strong>
           {below && <span>{below}</span>}
         </p>
       </div>
+      {own && kind !== 'done' && <button type="button" className="primary" onClick={perform.confirm}>{kind === 'whole' ? 'I turned it' : 'I did it'}</button>}
       {parts.flat().length > 1 && <Strip small parts={parts} at={perform.at} spin={perform.spin.length} slipped={perform.undo.length > 0} visible={visible} />}
     </div>
   )

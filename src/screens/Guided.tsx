@@ -1,4 +1,5 @@
 /** Watches the real state of your cube and walks you through a whole solve. */
+import { Camera } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { next as advise, outline, stageOf, type Step } from '../cube/coach'
 import { seenFrom, stickerIds, YELLOW_UP, type Hold } from '../cube/hold'
@@ -19,6 +20,7 @@ import { Pad } from '../view/Pad'
 import { Strip } from '../view/Strip'
 import { Now as Card } from '../view/Now'
 import { Explain, holdText, Session } from '../view/ui'
+import { useOwn } from '../view/own'
 import { go, leave } from '../route'
 import { currentBox, Method } from './Method'
 import { Chapters, useMethodSwitch, useMixing, useReplan } from './replan'
@@ -122,6 +124,7 @@ function Advice({ now, onDone }: { now: Now; onDone: (hold?: Hold) => void }) {
   const again = useCallback(() => onDone(now.hold), [onDone, now])
   const [choosing, toggle] = useMethodSwitch(again)
   const secret = hidden && !peeked
+  const own = useOwn()
 
   useEffect(() => {
     cubeScene()?.colours(now.hold)
@@ -136,7 +139,7 @@ function Advice({ now, onDone }: { now: Now; onDone: (hold?: Hold) => void }) {
   }, [moves, step])
 
   const perform = usePerform(
-    { key: String(now.n), start: seenFrom(now.core, now.hold), paths, holds: [now.hold], mark, arrow: !secret },
+    { key: String(now.n), start: seenFrom(now.core, now.hold), paths, holds: [now.hold], mark, arrow: !secret, own },
     (f) => {
       const round = teaches && roundOf(step, now.hold)
       if (teaches && round) {
@@ -169,7 +172,7 @@ function Advice({ now, onDone }: { now: Now; onDone: (hold?: Hold) => void }) {
               </>
             ) : (
               <>
-                <Card parts={shown} perform={perform} />
+                <Card parts={shown} perform={perform} own={own} />
                 <div className="about">
                   <h2>{step.title}</h2>
                   <p>{lost ? LOST : step.why}</p>
@@ -178,7 +181,7 @@ function Advice({ now, onDone }: { now: Now; onDone: (hold?: Hold) => void }) {
             )}
             {lost && <button type="button" className="second" onClick={again}>Plan again now</button>}
             {secret && !lost && <button type="button" className="second" onClick={() => setPeeked(true)}>Show the moves</button>}
-            <Pad onPress={perform.press} more={moves.some((m) => /[rMf]/.test(m))} />
+            <Pad onPress={perform.press} bare={own && !secret} more={moves.some((m) => /[rMf]/.test(m))} />
           </>
         )}
         <div className="foot quiet">
@@ -187,6 +190,7 @@ function Advice({ now, onDone }: { now: Now; onDone: (hold?: Hold) => void }) {
             <button type="button" onClick={() => go(`case-${teaches.id}`)}>Practise {teaches.name}</button>
           )}
           {!choosing && step.stage === 'cross' && box.direct && <button type="button" onClick={() => go('cross-plan')}>Practise crosses</button>}
+          {own && !choosing && <button type="button" onClick={() => go('photo')}><Camera aria-hidden />New photos</button>}
           <button type="button" onClick={toggle}>{choosing ? 'Back to the solve' : 'Change method'}</button>
         </div>
       </div>
@@ -214,12 +218,13 @@ function Finished({ linked, started, onScramble, onEnd }: { linked: boolean; sta
         <p>
           {linked
             ? 'Mix it up with a few turns, then hold it yellow on top and green in front. The coach starts when you stop turning.'
-            : 'No cube is connected, so this runs on the cube on screen. Mix it up and follow along.'}
+            : 'No cube is connected, so this runs on the cube on screen. Mix it up and follow along, or take photos of your own cube.'}
         </p>
         <div className="foot">
           {!linked && !(onEnd && started) && (
             <button type="button" className="primary" onClick={() => void mixOnScreen()}>Mix it up</button>
           )}
+          {!linked && !started && <button type="button" className="second" onClick={() => go('photo')}>Use photos</button>}
           {onEnd && started
             ? <button type="button" className="primary" onClick={onEnd}>Go on</button>
             : <button type="button" className="second" onClick={() => leave('solve')}>{started ? 'Done' : 'Back'}</button>}

@@ -29,6 +29,8 @@ export interface Task {
   mark?: readonly number[]
   /** Show an arrow for the next move */
   arrow?: boolean
+  /** Every move is made on a real cube as well, so the picture waits for it */
+  own?: boolean
 }
 
 export interface Finish {
@@ -55,12 +57,14 @@ export interface Performance {
   /** The same once `spin` has been done */
   to: Hold | null
   press(move: Move): void
+  /** Done on a cube that is not connected: show it, and go on */
+  confirm(): void
   restart(): void
   /** The picture was used for something else: show how far it is */
   redraw(): void
 }
 
-type Shown = Omit<Performance, 'press' | 'restart' | 'redraw'>
+type Shown = Omit<Performance, 'press' | 'confirm' | 'restart' | 'redraw'>
 
 /** The picture waits for the hands to turn the whole cube, but not for ever. Cubes that do not say how they are held get a short look. */
 const WAIT = { feeling: 4500, blind: 1500 }
@@ -78,6 +82,8 @@ export function usePerform(task: Task, onDone: (finish: Finish) => void): Perfor
   done.current = onDone
   const arrow = useRef(task.arrow)
   arrow.current = task.arrow
+  const own = useRef(task.own)
+  own.current = task.own
 
   /** Only then the colours that come to the front can be named */
   const known = useRef(false)
@@ -89,6 +95,8 @@ export function usePerform(task: Task, onDone: (finish: Finish) => void): Perfor
   const said = useRef('')
   const finished = useRef(false)
   const repaint = useRef(() => {})
+  /** Turns the whole cube around, once that has been done by hand */
+  const around = useRef<(() => void) | null>(null)
 
   const point = useCallback((tracker: Tracker) => {
     const next = behind.current[0] ?? tracker.next
@@ -136,6 +144,18 @@ export function usePerform(task: Task, onDone: (finish: Finish) => void): Perfor
     }
 
     const watch = (best: Tracker, spin: Move[]) => {
+      if (useLink.getState().status !== 'on' && own.current) {
+        around.current = () => {
+          around.current = null
+          spin.forEach((m) => void scene?.turn(m, 700))
+          displayed = [...displayed, ...spin]
+          behind.current = []
+          sound.step()
+          setState((old) => ({ ...old, spin: [], hold: old.to }))
+          point(best)
+        }
+        return () => void (around.current = null)
+      }
       if (useLink.getState().status !== 'on') {
         // The cube on screen turns around by itself. The words stay just long enough to be read.
         spin.forEach((m) => void scene?.turn(m, 900))
@@ -230,9 +250,13 @@ export function usePerform(task: Task, onDone: (finish: Finish) => void): Perfor
     // What is done is done: the next task starts from there
     if (move && current.current && !finished.current) for (const m of current.current.press(move)) live.turn(m)
   }, [])
+  const confirm = useCallback(() => {
+    if (around.current) around.current()
+    else if (current.current?.next) press(current.current.next)
+  }, [press])
   const restart = useCallback(() => setRound((r) => r + 1), [])
 
   const redraw = useCallback(() => repaint.current(), [])
 
-  return useMemo(() => ({ ...state, press, restart, redraw }), [state, press, restart, redraw])
+  return useMemo(() => ({ ...state, press, confirm, restart, redraw }), [state, press, confirm, restart, redraw])
 }

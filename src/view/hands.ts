@@ -5,6 +5,7 @@ import { apply, isRotation, type Move } from '../cube/moves'
 import { scramble } from '../cube/scramble'
 import { report } from '../cube/tracker'
 import { useLink } from '../bluetooth/link'
+import { ui } from '../store/ui'
 import { live } from '../store/live'
 import { cubeScene } from './scene'
 
@@ -77,6 +78,7 @@ let mixing = false
 export async function mixOnScreen(moves: Move[] = scramble(), hold: Hold = YELLOW_UP): Promise<void> {
   if (mixing) return
   mixing = true
+  ui.setState({ own: false })
   const scene = cubeScene()
   const target = apply(live.cube, moves.map((m) => toCore(hold, m)))
   if (scene) {

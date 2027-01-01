@@ -43,11 +43,13 @@ interface SessionProps {
   gyro?: boolean
   /** There are moves to follow, which can also be read aloud */
   talks?: boolean
+  /** Instead of the cube */
+  picture?: ReactNode
   children: ReactNode
 }
 
 /** Full-screen practice: cube on top, instructions within reach of the thumb */
-export function Session({ title, progress, parts, back, over, gyro, talks, children }: SessionProps) {
+export function Session({ title, progress, parts, back, over, gyro, talks, picture, children }: SessionProps) {
   return (
     <main className="session">
       <header>
@@ -63,7 +65,7 @@ export function Session({ title, progress, parts, back, over, gyro, talks, child
         {parts}
       </header>
       <section className="stage">
-        <CubeView gyro={gyro} />
+        {picture ?? <CubeView gyro={gyro} />}
         {over}
       </section>
       <section className="panel">{children}</section>

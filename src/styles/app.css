@@ -397,6 +397,38 @@ input[type='radio'], input[type='checkbox'] { width: 22px; height: 22px; accent-
 .came-up b { display: block; font-size: 18px; color: var(--ink) }
 .came-up small { display: block; color: var(--grape); font-weight: 500 }
 
+/* ------------------------------------------------------------------ photos */
+
+.stage > .lens { inset: 0; overflow: hidden; pointer-events: auto }
+.lens > :is(video, img) { display: block; width: 100%; height: 100%; object-fit: cover }
+.lens > img { object-fit: contain; user-select: none; -webkit-user-drag: none }
+.lens > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible }
+.lens[data-fit] { touch-action: none; cursor: grab }
+.lens path { fill: none; stroke: #fff; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round }
+.lens path[data-thin] { stroke-width: 1; opacity: .75 }
+.lens path.under { stroke: #000; stroke-width: 6; opacity: .45 }
+.lens path.under[data-thin] { stroke-width: 3; opacity: .3 }
+.lens [data-guide] path[data-thin] { opacity: .5 }
+.lens circle { stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke }
+.lens circle.corner { fill: var(--arrow); stroke-width: 3 }
+/* The picture keeps its size from one step to the next */
+.step.photo { min-height: 190px; align-content: start }
+.photo > .foot { align-self: end }
+.photo-check > .step { min-height: 112px; align-content: start; width: 100% }
+.file { position: relative; display: grid; place-items: center; cursor: pointer; overflow: hidden }
+.file input { position: absolute; inset: 0; opacity: 0; font-size: 0; cursor: pointer }
+.file:focus-within { outline: 3px solid var(--grape); outline-offset: 2px }
+.foot > .file.second { flex: 0 1 auto }
+.warn { color: var(--bad); font-weight: 500 }
+.net { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 3px; width: 100%; max-width: 348px; margin-inline: auto }
+.net > * { aspect-ratio: 1; border-radius: 22%; box-shadow: inset 0 0 0 1px #0003 }
+.net [data-ring] { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4.5px var(--grape); z-index: 1 }
+.net [data-ring='wrong'] { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4.5px var(--bad) }
+.net [aria-pressed='true'] { box-shadow: 0 0 0 2px var(--paper), 0 0 0 5px var(--ink); z-index: 2 }
+.palette { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px }
+.palette button { height: 50px; border-radius: 13px; box-shadow: inset 0 0 0 1px #0003 }
+.palette [aria-pressed='true'] { box-shadow: 0 0 0 2px var(--paper), 0 0 0 5px var(--ink) }
+
 /* ------------------------------------------------------------------ progress */
 
 .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin: 12px 0 8px }

@@ -6,6 +6,7 @@ Learn to solve the cube, driven by a GAN smart cube over Web Bluetooth. Made for
 - **Algorithms**: F2L (41), OLL (57), PLL (21), the two-look sets, the beginner method and the triggers. Each case goes from reading along, to filling gaps, to memory, to a random side. After that spaced repetition brings it back.
 - **Practice**: any of the eight beginner steps over and over, each time set up with a few turns, five notation drills and four algorithm drills. What you get wrong comes up more often.
 - **Solve**: a coach that reads your cube and explains the next step, with beginner steps, with what you have learned, with the sets you choose, or in the fewest turns a computer finds. Or a quiet one that only watches, helps in three stages when asked, and finds the way back when something has come apart. A cross drill that compares you with the shortest way. A timer that runs by itself, with splits, replay and the last-layer cases that came up.
+- **Photo of your cube**: two photos of opposite corners, and the app shows the next move for a cube that is not connected. The photos never leave the phone.
 
 Moves can be read aloud, in words or by letter. Everything works without a connected cube as well: swipe the layers of the one on screen, drag beside it (or anywhere with two fingers) to turn it around, or tap the big tile. The view stays the way it is left. Everything is held yellow up, green in front. Progress stays in the browser.
 
@@ -54,6 +55,7 @@ GAN cubes encrypt their packets with a key salted with their Bluetooth address, 
 | `src/bluetooth/gan.ts` | GAN protocol generations 2 to 4, no Bluetooth calls, testable |
 | `src/bluetooth/link.ts` | Connecting, address, reconnecting, packet log |
 | `src/data/` | Algorithms, lessons and the explained cases (`stories.ts`) |
+| `src/photo/` | Finds the cube in a photo (`find.ts`), reads its colours in any light (`read.ts`) and corrects them, because every piece exists once (`pieces.ts`) |
 | `src/view/` | 3D scene (three.js), fingers on it (`swipe.ts`, `hands.ts`), where it is looked at from (`sight.ts`), move strip, diagrams |
 | `src/screens/` | The screens |
 | `e2e/` | A simulated GAN i4 and a browser run through the whole app |
@@ -65,6 +67,8 @@ npm run build && npm run preview -- --port 4173 &
 npx rolldown e2e/fake-cube.ts --format iife -o /tmp/fake.js
 FAKE=/tmp/fake.js SHOTS=/tmp python3 e2e/run.py    # needs playwright for Python and Chrome
 SHOTS=/tmp python3 e2e/touch.py                    # the same without a cube, by touch
+npx rolldown e2e/photos.ts --platform node -o /tmp/photos.mjs && node /tmp/photos.mjs /tmp/photos
+PHOTOS=/tmp/photos SHOTS=/tmp python3 e2e/photo.py # two photos, with a simulated camera and from files
 ```
 
 ## How many turns the coach takes

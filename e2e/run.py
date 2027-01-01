@@ -470,10 +470,13 @@ with sync_playwright() as p:
                 page.wait_for_timeout(120)
         else:
             for _ in range(3):
-                expect(page.locator('.now')).to_be_visible(timeout=9000)
+                begins = page.get_by_role('button', name='What do I look for?')
+                expect(page.locator('.now').or_(begins)).to_be_visible(timeout=9000)
                 page.wait_for_timeout(100)
-                turn(quarters(' '.join(m.replace('’', "'") for m in line())), 25)
-                expect(page.get_by_role('button', name='What do I look for?')).to_be_visible(timeout=3000)
+                # The cube may be at this step already
+                if not begins.count():
+                    turn(quarters(' '.join(m.replace('’', "'") for m in line())), 25)
+                expect(begins).to_be_visible(timeout=3000)
                 for _ in range(14):
                     ask('What do I look for?')
                     ask('Show the moves')

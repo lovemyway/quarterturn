@@ -15,6 +15,8 @@ interface Props {
   onPress(move: Move): void
   /** Slices and small letters are needed here */
   more?: boolean
+  /** There is a real cube, though it is not connected: no letters, just the picture */
+  bare?: boolean
   /** The whole cube may be turned around as well. The picture has done it already. */
   onSpin?(move: Move): void
 }
@@ -43,7 +45,7 @@ export function Fingers({ onPress, more = false, onSpin }: Props) {
 }
 
 /** What stands in for a cube: letters to press, and a picture to put your fingers on. Gone as soon as a real one is connected. */
-export function Pad({ onPress, more = false, onSpin }: Props) {
+export function Pad({ onPress, more = false, bare = false, onSpin }: Props) {
   const linked = useLink((s) => s.status === 'on')
 
   useEffect(() => {
@@ -60,6 +62,7 @@ export function Pad({ onPress, more = false, onSpin }: Props) {
   }, [linked, onPress, onSpin])
 
   if (linked) return null
+  if (bare) return <Fingers onPress={onPress} more={more} onSpin={onSpin} />
   return (
     <div className="pad" aria-label="On-screen cube controls">
       <Fingers onPress={onPress} more={more} onSpin={onSpin} />
